@@ -5,32 +5,44 @@ import {
   WEEKDAYS_RU,
   MONTHS_RU,
   addDays,
+  ageOn,
   birthdayNumber,
   clampDay,
   compatibility,
+  currentPeriodIndex,
   forecast,
   formatDate,
+  karmicDebts,
+  lifeCycles,
   lifePathNumber,
+  maturityNumber,
   nameNumbers,
   parseDate,
   psychoMatrix,
   startOfWeek,
+  type CyclePeriod,
+  type KarmicDebt,
 } from './lib/numerology'
 import {
   BIRTHDAY,
+  CHALLENGE,
   COMPAT_LEVEL,
   DESTINY,
+  KARMIC,
+  KARMIC_SOURCE,
   LIFE_PATH,
   MATRIX_CELLS,
   MATRIX_LINES,
+  MATURITY,
   PERSONAL_DAY,
   PERSONAL_MONTH,
   PERSONAL_YEAR,
   PERSONALITY,
+  PINNACLE,
   SOUL,
   cellText,
   lineText,
-  type Meaning,
+  type FullMeaning,
 } from './lib/meanings'
 import {
   firstWord,
@@ -43,7 +55,8 @@ import {
   saveProfiles,
   type Profile,
 } from './lib/profiles'
-import { shareText } from './lib/share'
+import { sharePng, shareText } from './lib/share'
+import { readTheme, renderPortraitPng } from './lib/exportPortrait'
 
 type Tab = 'portrait' | 'birth' | 'name' | 'compat' | 'matrix' | 'forecast'
 type Theme = 'dark' | 'light'
@@ -64,7 +77,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
     label: 'Дата',
     icon: (
       <svg viewBox="0 0 24 24">
-        <rect x="3" y="5" width="18" height="16" rx="1.5" />
+        <rect x="3" y="5" width="18" height="16" />
         <path d="M3 10h18M8 3v4M16 3v4" />
       </svg>
     ),
@@ -93,7 +106,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
     label: 'Матрица',
     icon: (
       <svg viewBox="0 0 24 24">
-        <rect x="3" y="3" width="18" height="18" rx="1" />
+        <rect x="3" y="3" width="18" height="18" />
         <path d="M9 3v18M15 3v18M3 9h18M3 15h18" />
       </svg>
     ),
@@ -110,12 +123,12 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
 ]
 
 const TITLES: Record<Tab, { title: string; sub: string }> = {
-  portrait: { title: 'Мой портрет', sub: 'Все ключевые числа выбранного профиля' },
-  birth: { title: 'Числа по дате рождения', sub: 'Число жизненного пути и число дня рождения' },
+  portrait: { title: 'Мой портрет', sub: 'Сводка выбранного профиля, циклы и кармические долги' },
+  birth: { title: 'Числа по дате рождения', sub: 'Жизненный путь, день, пинакли и вызовы' },
   name: { title: 'Числа по имени', sub: 'Судьба, душа и личность по буквам имени' },
-  compat: { title: 'Совместимость', sub: 'Сравнение чисел жизненного пути и судьбы двух людей' },
+  compat: { title: 'Совместимость', sub: 'Разбор по аспектам и сравнение матриц' },
   matrix: { title: 'Матрица Пифагора', sub: 'Психоматрица по методу Александрова' },
-  forecast: { title: 'Прогноз', sub: 'Личный год, месяц и день, неделя и месяцы года' },
+  forecast: { title: 'Прогноз', sub: 'Личный год, месяц, день, неделя и месяцы' },
 }
 
 function todayISO(): string {
@@ -140,14 +153,14 @@ function loadTheme(): Theme {
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#F3F4F6' : '#0E0F16')
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#E8EAEE' : '#07080C')
   try {
     localStorage.setItem('ns.theme', theme)
   } catch {
   }
   if (Capacitor.isNativePlatform()) {
     StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => {})
-    StatusBar.setBackgroundColor({ color: theme === 'light' ? '#F3F4F6' : '#0E0F16' }).catch(() => {})
+    StatusBar.setBackgroundColor({ color: theme === 'light' ? '#E8EAEE' : '#07080C' }).catch(() => {})
   }
 }
 
@@ -190,7 +203,7 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
         />
         <label className="date-pick" aria-label="Выбрать дату">
           <svg viewBox="0 0 24 24">
-            <rect x="3" y="5" width="18" height="16" rx="1.5" />
+            <rect x="3" y="5" width="18" height="16" />
             <path d="M3 10h18M8 3v4M16 3v4" />
           </svg>
           <input
@@ -230,47 +243,64 @@ function Master({ n }: { n: number }) {
   return isMaster(n) ? <span className="master">мастер</span> : null
 }
 
-function NumberRow({ label, value, meaning }: { label: string; value: number; meaning: Meaning }) {
+function Fold({ label, text }: { label: string; text: string }) {
+  const [on, setOn] = useState(false)
   return (
-    <div className="row">
-      <div className="k">
-        <div className="cap">{label}</div>
-        <div className="title">
-          {meaning.title}
-          <Master n={value} />
-        </div>
-        <p>{meaning.text}</p>
-      </div>
-      <div className="fig">{value}</div>
+    <div className="fold">
+      <button type="button" className="fold-h" aria-expanded={on} onClick={() => setOn(!on)}>
+        <span className="fold-mark">{on ? '−' : '+'}</span>
+        {label}
+      </button>
+      {on && <div className="fold-b">{text}</div>}
     </div>
   )
 }
 
-function StaffHero({
-  value,
-  cap,
-  title,
-  text,
-}: {
-  value: number | string
-  cap: string
-  title: string
-  text?: string
-}) {
-  const n = typeof value === 'number' ? value : Number(value)
+function MeaningFolds({ meaning }: { meaning: FullMeaning }) {
   return (
-    <div className="card hero">
-      <div className="cap">{cap}</div>
-      <div className="line-field">
-        <div className="hero-num">{value}</div>
-      </div>
-      <div className="hero-meta">
-        <div className="title">
-          {title}
-          {Number.isFinite(n) && <Master n={n} />}
+    <div className="fold-list">
+      <Fold label="Сильные стороны" text={meaning.strengths} />
+      <Fold label="Слабые стороны" text={meaning.weaknesses} />
+      <Fold label="Карьера" text={meaning.career} />
+      <Fold label="Отношения" text={meaning.relations} />
+    </div>
+  )
+}
+
+function NumberBlock({ label, value, meaning }: { label: string; value: number; meaning: FullMeaning }) {
+  return (
+    <div className="panel corners">
+      <div className="readout">
+        <div>
+          <div className="cap">{label}</div>
+          <div className="title">
+            {meaning.title}
+            <Master n={value} />
+          </div>
+          <p className="lead">{meaning.lead}</p>
         </div>
-        {text && <p>{text}</p>}
+        <div className="fig">{value}</div>
       </div>
+      <MeaningFolds meaning={meaning} />
+    </div>
+  )
+}
+
+function NumberRow({ label, value, meaning }: { label: string; value: number; meaning: FullMeaning }) {
+  return (
+    <div>
+      <div className="row">
+        <div>
+          <div className="cap">{label}</div>
+          <div className="title">
+            {meaning.title}
+            <Master n={value} />
+          </div>
+          <p>{meaning.lead}</p>
+        </div>
+        <div className="fig">{value}</div>
+      </div>
+      <MeaningFolds meaning={meaning} />
     </div>
   )
 }
@@ -280,7 +310,7 @@ function ShareButton({ title, text }: { title: string; text: string }) {
   const onShare = async () => {
     const r = await shareText(title, text)
     if (r === 'copied') {
-      setNote('Скопировано в буфер обмена')
+      setNote('Скопировано')
       window.setTimeout(() => setNote(''), 2200)
     } else if (r === 'failed') {
       setNote('Не удалось поделиться')
@@ -296,9 +326,126 @@ function ShareButton({ title, text }: { title: string; text: string }) {
           <circle cx="18" cy="19" r="2.5" />
           <path d="M8.2 10.8 15.8 6.2M8.2 13.2l7.6 4.6" />
         </svg>
-        Поделиться
+        Текст
       </button>
       {note && <div className="toast">{note}</div>}
+    </div>
+  )
+}
+
+function ageRange(p: CyclePeriod): string {
+  return p.toAge == null ? `${p.fromAge}+ лет` : `${p.fromAge}–${p.toAge} лет`
+}
+
+function CyclesBlock({ birth, today }: { birth: string; today: string }) {
+  const d = parseDate(birth)
+  const t = parseDate(today)
+  if (!d || !t) return null
+  const cycles = lifeCycles(d)
+  const age = ageOn(d, t)
+  const cur = currentPeriodIndex(cycles, age)
+  return (
+    <div className="panel">
+      <div className="cap" style={{ marginBottom: 10 }}>
+        Пинакли и вызовы
+      </div>
+      <div className="axis" aria-hidden="true">
+        {cycles.periods.map((p) => (
+          <i key={p.index} className={p.index === cur ? 'on' : ''} />
+        ))}
+      </div>
+      {cycles.periods.map((p) => {
+        const pin = PINNACLE[p.pinnacle] ?? { title: String(p.pinnacle), text: '' }
+        const ch = CHALLENGE[p.challenge] ?? { title: String(p.challenge), text: '' }
+        return (
+          <div className={`period${p.index === cur ? ' on' : ''}`} key={p.index}>
+            <div>
+              <div className="ages">
+                Период {p.index} · {ageRange(p)}
+                {p.index === cur ? ' · сейчас' : ''}
+              </div>
+              <div className="pt">{pin.title}</div>
+            </div>
+            <div>
+              <div className="pl">пинакль</div>
+              <div className="pv">{p.pinnacle}</div>
+            </div>
+            <div>
+              <div className="pl">вызов</div>
+              <div className="cv">{p.challenge}</div>
+            </div>
+            <p>
+              {pin.text} {ch.title}: {ch.text}
+            </p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function KarmaBlock({ debts }: { debts: KarmicDebt[] }) {
+  if (!debts.length) {
+    return (
+      <div className="panel">
+        <div className="cap">Кармические долги</div>
+        <p className="lead">Явных долгов 13, 14, 16 или 19 в расчёте не найдено.</p>
+      </div>
+    )
+  }
+  return (
+    <div className="panel">
+      <div className="cap" style={{ marginBottom: 6 }}>
+        Кармические долги
+      </div>
+      {debts.map((k, i) => {
+        const m = KARMIC[k.code]
+        return (
+          <div className="karma" key={i}>
+            <div>
+              <b>{k.code}</b>
+              {' · '}
+              {KARMIC_SOURCE[k.source]} · {m.title}
+            </div>
+            <p>{m.text}</p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function MiniMatrix({ birth, label }: { birth: string; label: string }) {
+  const d = parseDate(birth)
+  const m = d ? psychoMatrix(d) : null
+  const order = [1, 4, 7, 2, 5, 8, 3, 6, 9]
+  if (!m) {
+    return (
+      <div>
+        <div className="cap">{label}</div>
+        <p className="hint">Нет даты</p>
+      </div>
+    )
+  }
+  return (
+    <div>
+      <div className="cap">{label}</div>
+      <table className="matrix mini">
+        <tbody>
+          {[0, 1, 2].map((r) => (
+            <tr key={r}>
+              {order.slice(r * 3, r * 3 + 3).map((n) => {
+                const count = m.cells[n - 1]
+                return (
+                  <td key={n} className={count === 0 ? 'empty' : ''}>
+                    <div className="digits">{count === 0 ? '—' : String(n).repeat(count)}</div>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -317,7 +464,7 @@ function ProfileBar({
   onAdd: () => void
 }) {
   return (
-    <div className="profiles">
+    <div className="slots">
       {profiles.map((p) => (
         <button
           key={p.id}
@@ -359,7 +506,7 @@ function AddProfileCard({
   const [birth, setBirth] = useState('')
   const [label, setLabel] = useState('')
   return (
-    <div className="card">
+    <div className="panel">
       <div className="cap" style={{ marginBottom: 10 }}>
         Новый профиль
       </div>
@@ -385,8 +532,8 @@ function Letters({ name }: { name: string }) {
   const nn = nameNumbers(name)
   if (!nn) return null
   return (
-    <div className="card">
-      <div className="cap" style={{ marginBottom: 10 }}>
+    <div className="panel">
+      <div className="cap" style={{ marginBottom: 8 }}>
         Разбор имени
       </div>
       <div className="letters">
@@ -410,17 +557,32 @@ function birthShare(name: string, birth: string): string | null {
   if (!d) return null
   const lp = lifePathNumber(d)
   const bd = birthdayNumber(d)
+  const cycles = lifeCycles(d)
+  const debts = karmicDebts(d, name)
+  const mat = name ? maturityNumber(d, name) : null
   const who = name || 'Профиль'
-  return [
+  const lines = [
     'Нумероскоп — числа по дате рождения',
     `${who} · ${formatDate(d)}`,
     '',
     `Число жизненного пути: ${lp} — ${LIFE_PATH[lp].title}`,
-    LIFE_PATH[lp].text,
+    LIFE_PATH[lp].lead,
     '',
     `Число дня рождения: ${bd} — ${BIRTHDAY[bd].title}`,
     BIRTHDAY[bd].text,
-  ].join('\n')
+  ]
+  if (mat != null) {
+    lines.push('', `Число зрелости: ${mat} — ${MATURITY[mat].title}`, MATURITY[mat].text)
+  }
+  if (debts.length) {
+    lines.push('', 'Кармические долги:')
+    debts.forEach((k) => lines.push(`${k.code} (${KARMIC_SOURCE[k.source]}) — ${KARMIC[k.code].text}`))
+  }
+  lines.push('', 'Пинакли и вызовы:')
+  cycles.periods.forEach((p) => {
+    lines.push(`Период ${p.index} (${ageRange(p)}): пинакль ${p.pinnacle}, вызов ${p.challenge}`)
+  })
+  return lines.join('\n')
 }
 
 function nameShare(name: string): string | null {
@@ -431,62 +593,56 @@ function nameShare(name: string): string | null {
     name,
     '',
     `Число судьбы: ${nn.destiny} — ${DESTINY[nn.destiny].title}`,
-    DESTINY[nn.destiny].text,
+    DESTINY[nn.destiny].lead,
     '',
     `Число души: ${nn.soul} — ${SOUL[nn.soul].title}`,
-    SOUL[nn.soul].text,
+    SOUL[nn.soul].lead,
     '',
     `Число личности: ${nn.personality} — ${PERSONALITY[nn.personality].title}`,
-    PERSONALITY[nn.personality].text,
+    PERSONALITY[nn.personality].lead,
   ].join('\n')
-}
-
-function portraitShare(p: Profile): string | null {
-  const d = parseDate(p.birth)
-  const nn = nameNumbers(p.name)
-  if (!d && !nn) return null
-  const lines = ['Нумероскоп — мой портрет', `${p.name || p.label}${d ? ' · ' + formatDate(d) : ''}`, '']
-  if (d) {
-    const lp = lifePathNumber(d)
-    const bd = birthdayNumber(d)
-    lines.push(`Жизненный путь: ${lp} — ${LIFE_PATH[lp].title}`)
-    lines.push(`День рождения: ${bd} — ${BIRTHDAY[bd].title}`)
-  }
-  if (nn) {
-    lines.push(`Судьба: ${nn.destiny} — ${DESTINY[nn.destiny].title}`)
-    lines.push(`Душа: ${nn.soul} — ${SOUL[nn.soul].title}`)
-    lines.push(`Личность: ${nn.personality} — ${PERSONALITY[nn.personality].title}`)
-  }
-  if (d) {
-    const today = parseDate(todayISO())!
-    const f = forecast(d, today)
-    lines.push('')
-    lines.push(`Сегодня, ${formatDate(today)}`)
-    lines.push(`Личный год: ${f.personalYear} — ${PERSONAL_YEAR[f.personalYear].title}`)
-    lines.push(`Личный день: ${f.personalDay} — ${PERSONAL_DAY[f.personalDay].title}`)
-  }
-  return lines.join('\n')
 }
 
 function BirthScreen({ birth, setBirth, name }: { birth: string; setBirth: (v: string) => void; name: string }) {
   const d = parseDate(birth)
   const text = birthShare(name, birth)
+  const mat = d && name ? maturityNumber(d, name) : null
+  const debts = d ? karmicDebts(d, name) : []
   return (
     <>
-      <div className="card">
+      <div className="panel">
         <DateField label="Дата рождения" value={birth} onChange={setBirth} />
       </div>
       {d ? (
         <>
-          <StaffHero
-            value={lifePathNumber(d)}
-            cap="Число жизненного пути"
-            title={LIFE_PATH[lifePathNumber(d)].title}
-            text={LIFE_PATH[lifePathNumber(d)].text}
-          />
-          <div className="card flush">
-            <NumberRow label="Число дня рождения" value={birthdayNumber(d)} meaning={BIRTHDAY[birthdayNumber(d)]} />
+          <NumberBlock label="Число жизненного пути" value={lifePathNumber(d)} meaning={LIFE_PATH[lifePathNumber(d)]} />
+          <div className="panel pad">
+            <div className="row">
+              <div>
+                <div className="cap">Число дня рождения</div>
+                <div className="title">
+                  {BIRTHDAY[birthdayNumber(d)].title}
+                  <Master n={birthdayNumber(d)} />
+                </div>
+                <p>{BIRTHDAY[birthdayNumber(d)].text}</p>
+              </div>
+              <div className="fig">{birthdayNumber(d)}</div>
+            </div>
           </div>
+          {mat != null && (
+            <div className="panel">
+              <div className="readout">
+                <div>
+                  <div className="cap">Число зрелости</div>
+                  <div className="title">{MATURITY[mat].title}</div>
+                  <p className="lead">{MATURITY[mat].text}</p>
+                </div>
+                <div className="fig">{mat}</div>
+              </div>
+            </div>
+          )}
+          <KarmaBlock debts={debts} />
+          <CyclesBlock birth={birth} today={todayISO()} />
           {text && <ShareButton title="Нумероскоп — дата рождения" text={text} />}
         </>
       ) : (
@@ -501,18 +657,13 @@ function NameScreen({ name, setName }: { name: string; setName: (v: string) => v
   const text = nameShare(name)
   return (
     <>
-      <div className="card">
+      <div className="panel">
         <NameField label="Имя и фамилия" value={name} onChange={setName} />
       </div>
       {nn ? (
         <>
-          <StaffHero
-            value={nn.destiny}
-            cap="Число судьбы (выражения)"
-            title={DESTINY[nn.destiny].title}
-            text={DESTINY[nn.destiny].text}
-          />
-          <div className="card flush">
+          <NumberBlock label="Число судьбы (выражения)" value={nn.destiny} meaning={DESTINY[nn.destiny]} />
+          <div className="panel pad">
             <NumberRow label="Число души (гласные)" value={nn.soul} meaning={SOUL[nn.soul]} />
             <NumberRow label="Число личности (согласные)" value={nn.personality} meaning={PERSONALITY[nn.personality]} />
           </div>
@@ -536,13 +687,16 @@ function CompatScreen({
   b: Profile
   setA: (patch: Partial<Profile>) => void
   setB: (patch: Partial<Profile>) => void
-  }) {
+}) {
   const da = parseDate(a.birth)
   const db = parseDate(b.birth)
   const na = nameNumbers(a.name)
   const nb = nameNumbers(b.name)
   const ready = da && db && na && nb
-  const res = ready ? compatibility(lifePathNumber(da), na.destiny, lifePathNumber(db), nb.destiny) : null
+  const res =
+    ready && da && na && db && nb
+      ? compatibility(lifePathNumber(da), na.destiny, lifePathNumber(db), nb.destiny, na.soul, nb.soul, na.personality, nb.personality)
+      : null
   const filled = Boolean((a.name || a.birth) && (b.name || b.birth))
   const [editing, setEditing] = useState(!filled)
   const text =
@@ -556,12 +710,14 @@ function CompatScreen({
           '',
           `Жизненный путь: ${lifePathNumber(da)} и ${lifePathNumber(db)} · ${res.lifePath}%`,
           `Судьба: ${na.destiny} и ${nb.destiny} · ${res.destiny}%`,
+          `Душа: ${na.soul} и ${nb.soul} · ${res.soul}%`,
+          `Личность: ${na.personality} и ${nb.personality} · ${res.personality}%`,
         ].join('\n')
       : null
   return (
     <>
       {editing || !filled ? (
-        <div className="card">
+        <div className="panel">
           <div className="person-tag">
             <span>A</span>
             {a.label || 'Первый человек'}
@@ -584,7 +740,7 @@ function CompatScreen({
           )}
         </div>
       ) : (
-        <div className="card identity">
+        <div className="panel identity">
           <div>
             <div className="who">{a.name || a.label}</div>
             <div className="who">{b.name || b.label}</div>
@@ -599,51 +755,43 @@ function CompatScreen({
       )}
       {res && da && db && na && nb ? (
         <>
-          <StaffHero
-            value={`${res.total}%`}
-            cap="Совместимость"
-            title={COMPAT_LEVEL[res.level].title}
-            text={COMPAT_LEVEL[res.level].text}
-          />
-          <div className="card flush">
-            <div className="pair">
+          <div className="panel corners">
+            <div className="readout">
               <div>
-                <div className="fig">{lifePathNumber(da)}</div>
-                <div className="who-mini">{a.name || 'A'}</div>
+                <div className="cap">Совместимость</div>
+                <div className="title">{COMPAT_LEVEL[res.level].title}</div>
+                <p className="lead">{COMPAT_LEVEL[res.level].text}</p>
               </div>
-              <div className="mid">
-                Путь
-                <br />
-                {res.lifePath}%
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div className="fig">{lifePathNumber(db)}</div>
-                <div className="who-mini">{b.name || 'B'}</div>
-              </div>
-              <div />
-              <div className="meter">
-                <i style={{ width: `${res.lifePath}%` }} />
-              </div>
+              <div className="fig">{res.total}%</div>
             </div>
-            <div className="pair">
-              <div>
-                <div className="fig">{na.destiny}</div>
-                <div className="who-mini">{a.name || 'A'}</div>
-              </div>
-              <div className="mid">
-                Судьба
-                <br />
-                {res.destiny}%
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div className="fig">{nb.destiny}</div>
-                <div className="who-mini">{b.name || 'B'}</div>
-              </div>
-              <div />
-              <div className="meter">
-                <i style={{ width: `${res.destiny}%` }} />
-              </div>
+          </div>
+          <div className="panel pad">
+            <div className="cap" style={{ paddingTop: 12 }}>
+              Разбор по аспектам
             </div>
+            {(
+              [
+                ['Жизненный путь', lifePathNumber(da), lifePathNumber(db), res.lifePath],
+                ['Судьба', na.destiny, nb.destiny, res.destiny],
+                ['Душа', na.soul, nb.soul, res.soul],
+                ['Личность', na.personality, nb.personality, res.personality],
+              ] as [string, number, number, number][]
+            ).map((row) => (
+              <div className="aspect" key={row[0]}>
+                <div className="an">{row[0]}</div>
+                <div className="av">{row[1]}</div>
+                <div className="av">{row[2]}</div>
+                <div className="sc">{row[3]}%</div>
+                <div className="meter">
+                  <i style={{ width: `${row[3]}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="section-title">Матрицы рядом</div>
+          <div className="dual">
+            <MiniMatrix birth={a.birth} label={a.name || a.label || 'A'} />
+            <MiniMatrix birth={b.birth} label={b.name || b.label || 'B'} />
           </div>
           {text && <ShareButton title="Нумероскоп — совместимость" text={text} />}
         </>
@@ -667,11 +815,6 @@ function MatrixScreen({ birth, name }: { birth: string; name: string }) {
           `Рабочие числа: ${m.working.first}, ${m.working.second}, ${m.working.third}, ${m.working.fourth}`,
           '',
           ...MATRIX_CELLS.map((c) => `${c.digit} · ${c.name}: ${m.cells[c.digit - 1]} — ${cellText(c.digit, m.cells[c.digit - 1])}`),
-          '',
-          ...MATRIX_LINES.map((l) => {
-            const v = m.lines[l.key as keyof typeof m.lines]
-            return `${l.name}: ${v} — ${lineText(l.key, v)}`
-          }),
         ].join('\n')
       : null
   return (
@@ -703,12 +846,12 @@ function MatrixScreen({ birth, name }: { birth: string; name: string }) {
             {[m.working.first, m.working.second, m.working.third, m.working.fourth].map((w, i) => (
               <div key={i}>
                 <b>{w}</b>
-                <small>{i + 1}-е раб.</small>
+                <small>{i + 1}-е доп.</small>
               </div>
             ))}
           </div>
           <h3 className="section-title">Ячейки</h3>
-          <div className="card flush">
+          <div className="panel pad">
             {MATRIX_CELLS.map((c) => (
               <div className="line-row" key={c.digit}>
                 <div className="ln">
@@ -720,7 +863,7 @@ function MatrixScreen({ birth, name }: { birth: string; name: string }) {
             ))}
           </div>
           <h3 className="section-title">Линии</h3>
-          <div className="card flush">
+          <div className="panel pad">
             {MATRIX_LINES.map((l) => {
               const v = m.lines[l.key as keyof typeof m.lines]
               return (
@@ -762,24 +905,24 @@ function ForecastScreen({
     f && t
       ? [
           'Нумероскоп — прогноз',
-          `${name || 'Профиль'}${parseDate(birth) ? ' · ' + formatDate(parseDate(birth)!) : ''}`,
+          `${name || 'Профиль'}`,
           `На дату ${formatDate(t)}`,
           '',
           `Личный год: ${f.personalYear} — ${PERSONAL_YEAR[f.personalYear].title}`,
-          PERSONAL_YEAR[f.personalYear].text,
+          PERSONAL_YEAR[f.personalYear].lead,
           '',
           `Личный месяц: ${f.personalMonth} — ${PERSONAL_MONTH[f.personalMonth].title}`,
-          PERSONAL_MONTH[f.personalMonth].text,
+          PERSONAL_MONTH[f.personalMonth].lead,
           '',
           `Личный день: ${f.personalDay} — ${PERSONAL_DAY[f.personalDay].title}`,
-          PERSONAL_DAY[f.personalDay].text,
+          PERSONAL_DAY[f.personalDay].lead,
         ].join('\n')
       : null
   const toIso = (d: { day: number; month: number; year: number }) =>
     `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
   return (
     <>
-      <div className="card">
+      <div className="panel">
         <DateField label="Дата прогноза" value={target} onChange={setTarget} />
       </div>
       {b && t && f ? (
@@ -787,14 +930,13 @@ function ForecastScreen({
           <div className="cap" style={{ marginBottom: 8 }}>
             Неделя
           </div>
-          <div className="strip-wrap" style={{ marginBottom: 12 }}>
+          <div className="strip-wrap">
             <div className="strip">
               {week.map((d) => {
                 const day = forecast(b, d).personalDay
                 const iso = toIso(d)
-                const on = iso === target
                 return (
-                  <button type="button" key={iso} className={`strip-item${on ? ' on' : ''}`} onClick={() => setTarget(iso)}>
+                  <button type="button" key={iso} className={`strip-item${iso === target ? ' on' : ''}`} onClick={() => setTarget(iso)}>
                     <small>{WEEKDAYS_RU[new Date(d.year, d.month - 1, d.day).getDay()]}</small>
                     <span>{d.day}</span>
                     <b>{day}</b>
@@ -806,18 +948,17 @@ function ForecastScreen({
           <div className="cap" style={{ marginBottom: 8 }}>
             Месяцы {t.year} года
           </div>
-          <div className="strip-wrap" style={{ marginBottom: 12 }}>
+          <div className="strip-wrap">
             <div className="strip months">
               {Array.from({ length: 12 }, (_, i) => {
                 const month = i + 1
                 const md = clampDay(t.year, month, t.day)
                 const num = forecast(b, md).personalMonth
-                const on = t.month === month
                 return (
                   <button
                     type="button"
                     key={month}
-                    className={`strip-item${on ? ' on' : ''}`}
+                    className={`strip-item${t.month === month ? ' on' : ''}`}
                     onClick={() => setTarget(toIso(md))}
                   >
                     <small>{MONTHS_RU[i]}</small>
@@ -827,13 +968,8 @@ function ForecastScreen({
               })}
             </div>
           </div>
-          <StaffHero
-            value={f.personalYear}
-            cap={`Личный год · ${t.year}`}
-            title={PERSONAL_YEAR[f.personalYear].title}
-            text={PERSONAL_YEAR[f.personalYear].text}
-          />
-          <div className="card flush">
+          <NumberBlock label={`Личный год · ${t.year}`} value={f.personalYear} meaning={PERSONAL_YEAR[f.personalYear]} />
+          <div className="panel pad">
             <NumberRow label="Личный месяц" value={f.personalMonth} meaning={PERSONAL_MONTH[f.personalMonth]} />
             <NumberRow label={`Личный день · ${formatDate(t)}`} value={f.personalDay} meaning={PERSONAL_DAY[f.personalDay]} />
           </div>
@@ -851,9 +987,11 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
   const nn = nameNumbers(profile.name)
   const today = parseDate(todayISO())!
   const f = d ? forecast(d, today) : null
-  const text = portraitShare(profile)
+  const mat = d && profile.name ? maturityNumber(d, profile.name) : null
+  const debts = d ? karmicDebts(d, profile.name) : []
   const filled = Boolean(profile.name || profile.birth)
   const [editing, setEditing] = useState(!filled)
+  const [note, setNote] = useState('')
   const lp = d ? lifePathNumber(d) : null
   const stats: { cap: string; value: number; title: string }[] = []
   if (d) {
@@ -865,10 +1003,67 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
     stats.push({ cap: 'Душа', value: nn.soul, title: SOUL[nn.soul].title })
     stats.push({ cap: 'Личность', value: nn.personality, title: PERSONALITY[nn.personality].title })
   }
+  const exportPng = async () => {
+    const cycles = d ? lifeCycles(d) : null
+    const age = d ? ageOn(d, today) : 0
+    const cur = cycles ? currentPeriodIndex(cycles, age) : 1
+    const blob = await renderPortraitPng(
+      {
+        name: profile.name || profile.label,
+        date: d ? formatDate(d) : '',
+        lifePath: lp,
+        lifeTitle: lp != null ? LIFE_PATH[lp].title : '',
+        birthday: d ? birthdayNumber(d) : null,
+        birthdayTitle: d ? BIRTHDAY[birthdayNumber(d)].title : '',
+        destiny: nn ? nn.destiny : null,
+        destinyTitle: nn ? DESTINY[nn.destiny].title : '',
+        soul: nn ? nn.soul : null,
+        soulTitle: nn ? SOUL[nn.soul].title : '',
+        personality: nn ? nn.personality : null,
+        personalityTitle: nn ? PERSONALITY[nn.personality].title : '',
+        maturity: mat,
+        maturityTitle: mat != null ? MATURITY[mat].title : '',
+        karmic: debts.map((k) => `${k.code} · ${KARMIC_SOURCE[k.source]} · ${KARMIC[k.code].title}`),
+        periods: cycles
+          ? cycles.periods.map((p) => ({
+              label: `П${p.index} ${ageRange(p)}`,
+              pinnacle: p.pinnacle,
+              challenge: p.challenge,
+              current: p.index === cur,
+            }))
+          : [],
+        todayLabel: `Сегодня · ${formatDate(today)}`,
+        todayDay: f ? f.personalDay : null,
+        todayTitle: f ? PERSONAL_DAY[f.personalDay].title : '',
+        yearLabel: f ? `Личный год ${today.year}: ${f.personalYear} — ${PERSONAL_YEAR[f.personalYear].title}` : '',
+      },
+      readTheme(),
+    )
+    const r = await sharePng(blob, 'numeroscope-portrait.png', 'Нумероскоп — портрет')
+    if (r === 'saved') setNote('Изображение сохранено')
+    else if (r === 'failed') setNote('Не удалось выгрузить')
+    else setNote('')
+    if (r === 'saved' || r === 'failed') window.setTimeout(() => setNote(''), 2200)
+  }
+  const textLines = ['Нумероскоп — мой портрет', `${profile.name || profile.label}${d ? ' · ' + formatDate(d) : ''}`, '']
+  if (d && lp != null) {
+    textLines.push(`Жизненный путь: ${lp} — ${LIFE_PATH[lp].title}`)
+    textLines.push(`День рождения: ${birthdayNumber(d)} — ${BIRTHDAY[birthdayNumber(d)].title}`)
+  }
+  if (nn) {
+    textLines.push(`Судьба: ${nn.destiny} — ${DESTINY[nn.destiny].title}`)
+    textLines.push(`Душа: ${nn.soul} — ${SOUL[nn.soul].title}`)
+    textLines.push(`Личность: ${nn.personality} — ${PERSONALITY[nn.personality].title}`)
+  }
+  if (mat != null) textLines.push(`Зрелость: ${mat} — ${MATURITY[mat].title}`)
+  if (f) {
+    textLines.push(`Сегодня: день ${f.personalDay} — ${PERSONAL_DAY[f.personalDay].title}`)
+  }
+  const text = d || nn ? textLines.join('\n') : null
   return (
     <>
       {editing || !filled ? (
-        <div className="card">
+        <div className="panel">
           <NameField
             label="Имя и фамилия"
             value={profile.name}
@@ -882,7 +1077,7 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
           )}
         </div>
       ) : (
-        <div className="card identity">
+        <div className="panel identity">
           <div>
             <div className="who">{profile.name || profile.label}</div>
             <div className="when">{d ? formatDate(d) : 'Дата не указана'}</div>
@@ -892,11 +1087,8 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
           </button>
         </div>
       )}
-      {lp !== null && (
-        <StaffHero value={lp} cap="Число жизненного пути" title={LIFE_PATH[lp].title} />
-      )}
       {stats.length > 0 && (
-        <div className="card tight">
+        <div className="panel flat">
           <div className={`stats${stats.length === 5 ? ' five' : ''}`}>
             {stats.map((s) => (
               <div className="stat" key={s.cap}>
@@ -911,21 +1103,43 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
           </div>
         </div>
       )}
+      {mat != null && (
+        <div className="panel">
+          <div className="readout">
+            <div>
+              <div className="cap">Число зрелости</div>
+              <div className="title">{MATURITY[mat].title}</div>
+              <p className="lead">{MATURITY[mat].text}</p>
+            </div>
+            <div className="fig">{mat}</div>
+          </div>
+        </div>
+      )}
+      {d && <KarmaBlock debts={debts} />}
+      {d && <CyclesBlock birth={profile.birth} today={todayISO()} />}
       {f && (
-        <div className="card today-row">
+        <div className="panel today">
           <div className="fig">{f.personalDay}</div>
           <div>
             <div className="cap">Сегодня · {formatDate(today)} · личный день</div>
             <div className="title" style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>
               {PERSONAL_DAY[f.personalDay].title}
             </div>
-            <p>
+            <p className="lead">
               Личный год {today.year}: {f.personalYear} — {PERSONAL_YEAR[f.personalYear].title}
             </p>
           </div>
         </div>
       )}
-      {text && <ShareButton title="Нумероскоп — мой портрет" text={text} />}
+      <div className="share-wrap">
+        {text && <ShareButton title="Нумероскоп — мой портрет" text={text} />}
+        {(d || nn) && (
+          <button type="button" className="share-btn primary" onClick={exportPng}>
+            Снимок PNG
+          </button>
+        )}
+        {note && <div className="toast">{note}</div>}
+      </div>
       {!d && !nn && <p className="hint">Заполните имя и дату рождения профиля «Я», чтобы увидеть портрет.</p>}
     </>
   )
@@ -1013,20 +1227,36 @@ export default function App() {
   const showBar = tab !== 'compat'
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <h1>Нумероскоп</h1>
-          <p>Пифагорейская нумерология</p>
+    <div className="hud">
+      <header className="hud-top">
+        <div className="hud-top-inner">
+          <div className="hud-id">Numeroscope</div>
+          <div className="hud-mod">{TABS.find((x) => x.id === tab)?.label}</div>
+          <div className="seg" role="group" aria-label="Тема">
+            <button type="button" className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>
+              Тёмн
+            </button>
+            <button type="button" className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>
+              Светл
+            </button>
+          </div>
         </div>
-        <div className="seg" role="group" aria-label="Тема">
-          <button type="button" className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>
-            Тёмная
-          </button>
-          <button type="button" className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>
-            Светлая
-          </button>
-        </div>
+        <nav className="cmd">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={tab === t.id ? 'on' : ''}
+              onClick={() => {
+                window.location.hash = t.id
+                setTab(t.id)
+              }}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </nav>
       </header>
       <main>
         <h2 className="screen-title">{TITLES[tab].title}</h2>
@@ -1089,21 +1319,6 @@ export default function App() {
         )}
         <div className="content-end" />
       </main>
-      <nav className="tabbar">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            className={`tab${tab === t.id ? ' active' : ''}`}
-            onClick={() => {
-              window.location.hash = t.id
-              setTab(t.id)
-            }}
-          >
-            {t.icon}
-            {t.label}
-          </button>
-        ))}
-      </nav>
     </div>
   )
 }

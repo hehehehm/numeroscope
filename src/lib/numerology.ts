@@ -107,6 +107,9 @@ export interface NameNumbers {
   destiny: number
   soul: number
   personality: number
+  rawDestiny: number
+  rawSoul: number
+  rawPersonality: number
   letters: NameLetter[]
 }
 
@@ -115,10 +118,16 @@ export function nameNumbers(name: string): NameNumbers | null {
   if (letters.length === 0) return null
   const sum = (kind?: LetterKind) =>
     letters.filter((l) => !kind || l.kind === kind).reduce((a, l) => a + l.value, 0)
+  const rawDestiny = sum()
+  const rawSoul = sum('vowel')
+  const rawPersonality = sum('consonant')
   return {
-    destiny: reduceNumber(sum()),
-    soul: reduceNumber(sum('vowel')),
-    personality: reduceNumber(sum('consonant')),
+    destiny: reduceNumber(rawDestiny),
+    soul: reduceNumber(rawSoul),
+    personality: reduceNumber(rawPersonality),
+    rawDestiny,
+    rawSoul,
+    rawPersonality,
     letters,
   }
 }
@@ -149,17 +158,30 @@ export interface CompatibilityResult {
   total: number
   lifePath: number
   destiny: number
+  soul: number
+  personality: number
   level: CompatLevel
 }
 
-export function compatibility(aLife: number, aDestiny: number, bLife: number, bDestiny: number): CompatibilityResult {
+export function compatibility(
+  aLife: number,
+  aDestiny: number,
+  bLife: number,
+  bDestiny: number,
+  aSoul: number,
+  bSoul: number,
+  aPersonality: number,
+  bPersonality: number,
+): CompatibilityResult {
   const lifePath = pairScore(aLife, bLife)
   const destiny = pairScore(aDestiny, bDestiny)
-  let total = Math.round(lifePath * 0.6 + destiny * 0.4)
+  const soul = pairScore(aSoul, bSoul)
+  const personality = pairScore(aPersonality, bPersonality)
+  let total = Math.round(lifePath * 0.4 + destiny * 0.25 + soul * 0.2 + personality * 0.15)
   if (aLife === bLife) total = Math.min(99, total + 3)
   if ((aLife === 11 || aLife === 22 || aLife === 33) && aLife === bLife) total = Math.min(99, total + 2)
   const level: CompatLevel = total >= 85 ? 'ideal' : total >= 75 ? 'good' : total >= 62 ? 'medium' : 'hard'
-  return { total, lifePath, destiny, level }
+  return { total, lifePath, destiny, soul, personality, level }
 }
 
 export interface WorkingNumbers {
@@ -250,3 +272,117 @@ export function clampDay(year: number, month: number, day: number): BirthDate {
 
 export const WEEKDAYS_RU = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 export const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+
+export const KARMIC_CODES = [13, 14, 16, 19] as const
+export type KarmicCode = (typeof KARMIC_CODES)[number]
+
+export type KarmicSource = 'day' | 'lifePath' | 'destiny' | 'soul' | 'personality'
+
+export interface KarmicDebt {
+  code: KarmicCode
+  source: KarmicSource
+}
+
+function isKarmic(n: number): n is KarmicCode {
+  return n === 13 || n === 14 || n === 16 || n === 19
+}
+
+function reductionSteps(n: number): number[] {
+  const steps = [Math.abs(n)]
+  let v = Math.abs(n)
+  while (v > 9) {
+    if (v === 11 || v === 22 || v === 33) break
+    v = digitSum(v)
+    steps.push(v)
+  }
+  return steps
+}
+
+function firstKarmic(n: number): KarmicCode | null {
+  for (const s of reductionSteps(n)) {
+    if (isKarmic(s)) return s
+  }
+  return null
+}
+
+export function dateDigitSum(d: BirthDate): number {
+  return `${String(d.day).padStart(2, '0')}${String(d.month).padStart(2, '0')}${d.year}`
+    .split('')
+    .reduce((a, ch) => a + Number(ch), 0)
+}
+
+export function karmicDebts(d: BirthDate, name = ''): KarmicDebt[] {
+  const found: KarmicDebt[] = []
+  const add = (code: KarmicCode | null, source: KarmicSource) => {
+    if (code && !found.some((x) => x.code === code && x.source === source)) {
+      found.push({ code, source })
+    }
+  }
+  add(isKarmic(d.day) ? d.day : firstKarmic(d.day), 'day')
+  const lpParts = reduceNumber(d.day, false) + reduceNumber(d.month, false) + reduceNumber(d.year, false)
+  add(firstKarmic(dateDigitSum(d)), 'lifePath')
+  add(firstKarmic(lpParts), 'lifePath')
+  const nn = name ? nameNumbers(name) : null
+  if (nn) {
+    add(firstKarmic(nn.rawDestiny), 'destiny')
+    add(firstKarmic(nn.rawSoul), 'soul')
+    add(firstKarmic(nn.rawPersonality), 'personality')
+  }
+  return found
+}
+
+export function maturityNumber(d: BirthDate, name: string): number | null {
+  const nn = nameNumbers(name)
+  if (!nn) return null
+  return reduceNumber(lifePathNumber(d) + nn.destiny)
+}
+
+export interface CyclePeriod {
+  index: 1 | 2 | 3 | 4
+  pinnacle: number
+  challenge: number
+  fromAge: number
+  toAge: number | null
+}
+
+export interface LifeCycles {
+  periods: CyclePeriod[]
+  firstLength: number
+}
+
+export function lifeCycles(d: BirthDate): LifeCycles {
+  const m = reduceNumber(d.month)
+  const day = reduceNumber(d.day)
+  const y = reduceNumber(d.year)
+  const p1 = reduceNumber(m + day)
+  const p2 = reduceNumber(day + y)
+  const p3 = reduceNumber(p1 + p2)
+  const p4 = reduceNumber(m + y)
+  const c1 = Math.abs(m - day)
+  const c2 = Math.abs(day - y)
+  const c3 = Math.abs(c1 - c2)
+  const c4 = Math.abs(m - y)
+  const firstLength = 36 - baseNumber(lifePathNumber(d))
+  const a2 = firstLength + 9
+  const a3 = firstLength + 18
+  const periods: CyclePeriod[] = [
+    { index: 1, pinnacle: p1, challenge: c1, fromAge: 0, toAge: firstLength },
+    { index: 2, pinnacle: p2, challenge: c2, fromAge: firstLength, toAge: a2 },
+    { index: 3, pinnacle: p3, challenge: c3, fromAge: a2, toAge: a3 },
+    { index: 4, pinnacle: p4, challenge: c4, fromAge: a3, toAge: null },
+  ]
+  return { periods, firstLength }
+}
+
+export function ageOn(birth: BirthDate, today: BirthDate): number {
+  let age = today.year - birth.year
+  if (today.month < birth.month || (today.month === birth.month && today.day < birth.day)) age -= 1
+  return Math.max(0, age)
+}
+
+export function currentPeriodIndex(cycles: LifeCycles, age: number): 1 | 2 | 3 | 4 {
+  for (const p of cycles.periods) {
+    if (p.toAge === null || age < p.toAge) return p.index
+  }
+  return 4
+}
