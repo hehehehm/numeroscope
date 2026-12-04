@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Нумероскоп</string>
+    <string name="title_activity_main">Нумероскоп</string>
+    <string name="package_name">com.hehehehm.numeroscope</string>
+    <string name="custom_url_scheme">com.hehehehm.numeroscope</string>
+</resources>
