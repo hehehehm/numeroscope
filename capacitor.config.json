@@ -2,14 +2,14 @@
   "appId": "com.hehehehm.numeroscope",
   "appName": "Нумероскоп",
   "webDir": "dist",
-  "backgroundColor": "#12110f",
+  "backgroundColor": "#1a1024",
   "android": {
-    "backgroundColor": "#12110f"
+    "backgroundColor": "#1a1024"
   },
   "plugins": {
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#12110f",
+      "backgroundColor": "#1a1024",
       "overlaysWebView": true
     }
   }

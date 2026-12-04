@@ -174,14 +174,14 @@ function loadTheme(): Theme {
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#F6F3EC' : '#12110F')
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#F4E6EF' : '#1A1024')
   try {
     localStorage.setItem('ns.theme', theme)
   } catch {
   }
   if (Capacitor.isNativePlatform()) {
     StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => {})
-    StatusBar.setBackgroundColor({ color: theme === 'light' ? '#F6F3EC' : '#12110F' }).catch(() => {})
+    StatusBar.setBackgroundColor({ color: theme === 'light' ? '#F4E6EF' : '#1A1024' }).catch(() => {})
   }
 }
 
@@ -1478,7 +1478,7 @@ export default function App() {
   const boot = needsOnboarding(profiles)
 
   return (
-    <div className={boot ? 'app boot-mode' : 'app'}>
+    <div className={boot ? 'app boot-mode' : 'app'} data-screen={boot ? 'boot' : tab}>
       <header className="top">
         <div className="top-row">
           <div className="brand">Нумероскоп</div>
