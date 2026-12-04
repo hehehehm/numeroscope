@@ -174,14 +174,14 @@ function loadTheme(): Theme {
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#E8EAEE' : '#07080C')
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#F6F3EC' : '#12110F')
   try {
     localStorage.setItem('ns.theme', theme)
   } catch {
   }
   if (Capacitor.isNativePlatform()) {
     StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => {})
-    StatusBar.setBackgroundColor({ color: theme === 'light' ? '#E8EAEE' : '#07080C' }).catch(() => {})
+    StatusBar.setBackgroundColor({ color: theme === 'light' ? '#F6F3EC' : '#12110F' }).catch(() => {})
   }
 }
 
@@ -317,11 +317,15 @@ function NameField({
 
 function EmptyState({ title, text }: { title: string; text: string }) {
   return (
-    <div className="panel corners empty-state">
+    <div className="empty-state">
       <div className="cap">{title}</div>
       <p>{text}</p>
     </div>
   )
+}
+
+function Deck({ children }: { children: ReactNode }) {
+  return <div className="deck">{children}</div>
 }
 
 function Master({ n }: { n: number }) {
@@ -354,40 +358,25 @@ function MeaningFolds({ meaning }: { meaning: FullMeaning }) {
 
 function NumberBlock({ label, value, meaning }: { label: string; value: number; meaning: FullMeaning }) {
   return (
-    <div className="panel corners">
-      <div className="readout">
+    <article className={`card tint-${value}`}>
+      <div className="hero">
+        <div className="hero-n">{value}</div>
         <div>
           <div className="cap">{label}</div>
           <div className="title">
             {meaning.title}
             <Master n={value} />
           </div>
-          <p className="lead">{meaning.lead}</p>
         </div>
-        <div className="fig">{value}</div>
       </div>
+      <p className="lead">{meaning.lead}</p>
       <MeaningFolds meaning={meaning} />
-    </div>
+    </article>
   )
 }
 
 function NumberRow({ label, value, meaning }: { label: string; value: number; meaning: FullMeaning }) {
-  return (
-    <div>
-      <div className="row">
-        <div>
-          <div className="cap">{label}</div>
-          <div className="title">
-            {meaning.title}
-            <Master n={value} />
-          </div>
-          <p>{meaning.lead}</p>
-        </div>
-        <div className="fig">{value}</div>
-      </div>
-      <MeaningFolds meaning={meaning} />
-    </div>
-  )
+  return <NumberBlock label={label} value={value} meaning={meaning} />
 }
 
 function ShareButton({ title, text }: { title: string; text: string }) {
@@ -443,7 +432,7 @@ function CyclesBlock({ birth, today }: { birth: string; today: string }) {
         const pin = PINNACLE[p.pinnacle] ?? { title: String(p.pinnacle), text: '' }
         const ch = CHALLENGE[p.challenge] ?? { title: String(p.challenge), text: '' }
         return (
-          <div className={`period${p.index === cur ? ' on' : ''}`} key={p.index}>
+          <div className={`period${p.index === cur ? ` on tint-${p.pinnacle}` : ''}`} key={p.index}>
             <div>
               <div className="ages">
                 Период {p.index} · {ageRange(p)}
@@ -515,22 +504,16 @@ function MiniMatrix({ birth, label }: { birth: string; label: string }) {
   return (
     <div>
       <div className="cap">{label}</div>
-      <table className="matrix mini">
-        <tbody>
-          {[0, 1, 2].map((r) => (
-            <tr key={r}>
-              {order.slice(r * 3, r * 3 + 3).map((n) => {
-                const count = m.cells[n - 1]
-                return (
-                  <td key={n} className={count === 0 ? 'empty' : ''}>
-                    <div className="digits">{count === 0 ? '—' : String(n).repeat(count)}</div>
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="tiles">
+        {order.map((n) => {
+          const count = m.cells[n - 1]
+          return (
+            <div key={n} className={`tile${count === 0 ? ' empty' : ` tint-${n}`}`}>
+              <div className="digits">{count === 0 ? '—' : String(n).repeat(count)}</div>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -707,32 +690,34 @@ function BirthScreen({ birth, setBirth, name }: { birth: string; setBirth: (v: s
       </div>
       {d ? (
         <>
-          <NumberBlock label="Число жизненного пути" value={lifePathNumber(d)} meaning={LIFE_PATH[lifePathNumber(d)]} />
-          <div className="panel pad">
-            <div className="row">
-              <div>
-                <div className="cap">Число дня рождения</div>
-                <div className="title">
-                  {BIRTHDAY[birthdayNumber(d)].title}
-                  <Master n={birthdayNumber(d)} />
-                </div>
-                <p>{BIRTHDAY[birthdayNumber(d)].text}</p>
-              </div>
-              <div className="fig">{birthdayNumber(d)}</div>
-            </div>
-          </div>
-          {mat != null && (
-            <div className="panel">
-              <div className="readout">
+          <Deck>
+            <NumberBlock label="Число жизненного пути" value={lifePathNumber(d)} meaning={LIFE_PATH[lifePathNumber(d)]} />
+            <article className={`card tint-${birthdayNumber(d)}`}>
+              <div className="hero">
+                <div className="hero-n">{birthdayNumber(d)}</div>
                 <div>
-                  <div className="cap">Число зрелости</div>
-                  <div className="title">{MATURITY[mat].title}</div>
-                  <p className="lead">{MATURITY[mat].text}</p>
+                  <div className="cap">Число дня рождения</div>
+                  <div className="title">
+                    {BIRTHDAY[birthdayNumber(d)].title}
+                    <Master n={birthdayNumber(d)} />
+                  </div>
                 </div>
-                <div className="fig">{mat}</div>
               </div>
-            </div>
-          )}
+              <p className="lead">{BIRTHDAY[birthdayNumber(d)].text}</p>
+            </article>
+            {mat != null && (
+              <article className={`card tint-${mat}`}>
+                <div className="hero">
+                  <div className="hero-n">{mat}</div>
+                  <div>
+                    <div className="cap">Число зрелости</div>
+                    <div className="title">{MATURITY[mat].title}</div>
+                  </div>
+                </div>
+                <p className="lead">{MATURITY[mat].text}</p>
+              </article>
+            )}
+          </Deck>
           <KarmaBlock debts={debts} />
           <CyclesBlock birth={birth} today={todayISO()} />
           {text && <ShareButton title="Нумероскоп — дата рождения" text={text} />}
@@ -759,11 +744,11 @@ function NameScreen({ name, setName }: { name: string; setName: (v: string) => v
       </div>
       {nn ? (
         <>
-          <NumberBlock label="Число судьбы (выражения)" value={nn.destiny} meaning={DESTINY[nn.destiny]} />
-          <div className="panel pad">
+          <Deck>
+            <NumberBlock label="Число судьбы (выражения)" value={nn.destiny} meaning={DESTINY[nn.destiny]} />
             <NumberRow label="Число души (гласные)" value={nn.soul} meaning={SOUL[nn.soul]} />
             <NumberRow label="Число личности (согласные)" value={nn.personality} meaning={PERSONALITY[nn.personality]} />
-          </div>
+          </Deck>
           <Letters name={name} />
           {text && <ShareButton title="Нумероскоп — имя" text={text} />}
         </>
@@ -784,19 +769,19 @@ function NameScreen({ name, setName }: { name: string; setName: (v: string) => v
         />
       </div>
       {brandInfo && expr != null ? (
-        <div className="panel corners">
-          <div className="readout">
+        <article className={`card tint-${expr}`}>
+          <div className="hero">
+            <div className="hero-n">{expr}</div>
             <div>
               <div className="cap">Число выражения</div>
               <div className="title">
                 {brandInfo.title}
                 <Master n={expr} />
               </div>
-              <p className="lead">{brandInfo.text}</p>
             </div>
-            <div className="fig">{expr}</div>
           </div>
-        </div>
+          <p className="lead">{brandInfo.text}</p>
+        </article>
       ) : (
         brand.trim() === '' && (
           <EmptyState title="Проверка имени" text="Введите бренд, ник, адрес или номер телефона, чтобы увидеть число выражения." />
@@ -884,20 +869,17 @@ function CompatScreen({
       )}
       {res && da && db && na && nb ? (
         <>
-          <div className="panel corners">
-            <div className="readout">
+          <article className="card">
+            <div className="hero">
+              <div className="hero-n">{res.total}</div>
               <div>
                 <div className="cap">Совместимость</div>
                 <div className="title">{COMPAT_LEVEL[res.level].title}</div>
-                <p className="lead">{COMPAT_LEVEL[res.level].text}</p>
               </div>
-              <div className="fig">{res.total}%</div>
             </div>
-          </div>
-          <div className="panel pad">
-            <div className="cap" style={{ paddingTop: 12 }}>
-              Разбор по аспектам
-            </div>
+            <p className="lead">{COMPAT_LEVEL[res.level].text}</p>
+          </article>
+          <Deck>
             {(
               [
                 ['Жизненный путь', lifePathNumber(da), lifePathNumber(db), res.lifePath],
@@ -906,17 +888,20 @@ function CompatScreen({
                 ['Личность', na.personality, nb.personality, res.personality],
               ] as [string, number, number, number][]
             ).map((row) => (
-              <div className="aspect" key={row[0]}>
-                <div className="an">{row[0]}</div>
-                <div className="av">{row[1]}</div>
-                <div className="av">{row[2]}</div>
-                <div className="sc">{row[3]}%</div>
-                <div className="meter">
-                  <i style={{ width: `${row[3]}%` }} />
+              <article className={`card tint-${row[1]}`} key={row[0]}>
+                <div className="cap">{row[0]}</div>
+                <div className="hero">
+                  <div className="hero-n">{row[3]}</div>
+                  <div>
+                    <div className="title">{row[3]}%</div>
+                    <p className="lead">
+                      {row[1]} и {row[2]}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </article>
             ))}
-          </div>
+          </Deck>
           <div className="section-title">Матрицы рядом</div>
           <div className="dual">
             <MiniMatrix birth={a.birth} label={a.name || a.label || 'A'} />
@@ -953,24 +938,18 @@ function MatrixScreen({ birth, name }: { birth: string; name: string }) {
           <div className="cap" style={{ marginBottom: 8 }}>
             Квадрат Пифагора · {formatDate(d)}
           </div>
-          <table className="matrix">
-            <tbody>
-              {[0, 1, 2].map((r) => (
-                <tr key={r}>
-                  {order.slice(r * 3, r * 3 + 3).map((n) => {
-                    const count = m.cells[n - 1]
-                    const info = MATRIX_CELLS[n - 1]
-                    return (
-                      <td key={n} className={count === 0 ? 'empty' : ''}>
-                        <div className="digits">{count === 0 ? '—' : String(n).repeat(count)}</div>
-                        <span className="name">{info.name}</span>
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="tiles">
+            {order.map((n) => {
+              const count = m.cells[n - 1]
+              const info = MATRIX_CELLS[n - 1]
+              return (
+                <div key={n} className={`tile${count === 0 ? ' empty' : ` tint-${n}`}`}>
+                  <div className="digits">{count === 0 ? '—' : String(n).repeat(count)}</div>
+                  <span className="name">{info.name}</span>
+                </div>
+              )
+            })}
+          </div>
           <div className="working">
             {[m.working.first, m.working.second, m.working.third, m.working.fourth].map((w, i) => (
               <div key={i}>
@@ -1065,7 +1044,7 @@ function ForecastScreen({
                 const day = forecast(b, d).personalDay
                 const iso = toIso(d)
                 return (
-                  <button type="button" key={iso} className={`strip-item${iso === target ? ' on' : ''}`} onClick={() => setTarget(iso)}>
+                  <button type="button" key={iso} className={`strip-item tint-${day}${iso === target ? ' on' : ''}`} onClick={() => setTarget(iso)}>
                     <small>{WEEKDAYS_RU[new Date(d.year, d.month - 1, d.day).getDay()]}</small>
                     <span>{d.day}</span>
                     <b>{day}</b>
@@ -1087,7 +1066,7 @@ function ForecastScreen({
                   <button
                     type="button"
                     key={month}
-                    className={`strip-item${t.month === month ? ' on' : ''}`}
+                    className={`strip-item tint-${num}${t.month === month ? ' on' : ''}`}
                     onClick={() => setTarget(toIso(md))}
                   >
                     <small>{MONTHS_RU[i]}</small>
@@ -1097,11 +1076,11 @@ function ForecastScreen({
               })}
             </div>
           </div>
-          <NumberBlock label={`Личный год · ${t.year}`} value={f.personalYear} meaning={PERSONAL_YEAR[f.personalYear]} />
-          <div className="panel pad">
+          <Deck>
+            <NumberBlock label={`Личный год · ${t.year}`} value={f.personalYear} meaning={PERSONAL_YEAR[f.personalYear]} />
             <NumberRow label="Личный месяц" value={f.personalMonth} meaning={PERSONAL_MONTH[f.personalMonth]} />
             <NumberRow label={`Личный день · ${formatDate(t)}`} value={f.personalDay} meaning={PERSONAL_DAY[f.personalDay]} />
-          </div>
+          </Deck>
           {text && <ShareButton title="Нумероскоп — прогноз" text={text} />}
         </>
       ) : (
@@ -1217,49 +1196,51 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
         </div>
       )}
       {stats.length > 0 && (
-        <div className="panel flat">
-          <div className={`stats${stats.length === 5 ? ' five' : ''}`}>
-            {stats.map((s) => (
-              <div className="stat" key={s.cap}>
-                <span className="fig">{s.value}</span>
-                <span className="cap">{s.cap}</span>
-                <span className="sub">
-                  {s.title}
-                  <Master n={s.value} />
-                </span>
+        <Deck>
+          {stats.map((s) => (
+            <article className={`card tint-${s.value}`} key={s.cap}>
+              <div className="hero">
+                <div className="hero-n">{s.value}</div>
+                <div>
+                  <div className="cap">{s.cap}</div>
+                  <div className="title">
+                    {s.title}
+                    <Master n={s.value} />
+                  </div>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {mat != null && (
-        <div className="panel">
-          <div className="readout">
-            <div>
-              <div className="cap">Число зрелости</div>
-              <div className="title">{MATURITY[mat].title}</div>
+            </article>
+          ))}
+          {mat != null && (
+            <article className={`card tint-${mat}`}>
+              <div className="hero">
+                <div className="hero-n">{mat}</div>
+                <div>
+                  <div className="cap">Число зрелости</div>
+                  <div className="title">{MATURITY[mat].title}</div>
+                </div>
+              </div>
               <p className="lead">{MATURITY[mat].text}</p>
-            </div>
-            <div className="fig">{mat}</div>
-          </div>
-        </div>
+            </article>
+          )}
+          {f && (
+            <article className={`card tint-${f.personalDay} today`}>
+              <div className="hero">
+                <div className="hero-n">{f.personalDay}</div>
+                <div>
+                  <div className="cap">Сегодня · {formatDate(today)}</div>
+                  <div className="title">{PERSONAL_DAY[f.personalDay].title}</div>
+                </div>
+              </div>
+              <p className="lead">
+                Личный год {today.year}: {f.personalYear} — {PERSONAL_YEAR[f.personalYear].title}
+              </p>
+            </article>
+          )}
+        </Deck>
       )}
       {d && <KarmaBlock debts={debts} />}
       {d && <CyclesBlock birth={profile.birth} today={todayISO()} />}
-      {f && (
-        <div className="panel today">
-          <div className="fig">{f.personalDay}</div>
-          <div>
-            <div className="cap">Сегодня · {formatDate(today)} · личный день</div>
-            <div className="title" style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>
-              {PERSONAL_DAY[f.personalDay].title}
-            </div>
-            <p className="lead">
-              Личный год {today.year}: {f.personalYear} — {PERSONAL_YEAR[f.personalYear].title}
-            </p>
-          </div>
-        </div>
-      )}
       <div className="share-wrap">
         {text && <ShareButton title="Нумероскоп — мой портрет" text={text} />}
         {(d || nn) && (
@@ -1327,7 +1308,7 @@ function DatesScreen({ birth }: { birth: string }) {
           const on = picked === cell.date.day
           const cls = [
             'cal-cell',
-            cell.favorable ? 'hit' : '',
+            cell.favorable ? `hit tint-${cell.personalDay}` : '',
             isToday(cell.date.day) ? 'today' : '',
             on ? 'on' : '',
           ]
@@ -1364,8 +1345,9 @@ function DatesScreen({ birth }: { birth: string }) {
         <EmptyState title="Нет совпадений" text={`В этом месяце нет дней с личным числом под цель «${DAY_GOALS[goal].label}».`} />
       )}
       {selected && (
-        <div className={`panel ${selected.favorable ? 'corners' : ''}`}>
-          <div className="readout">
+        <article className={`card tint-${selected.personalDay}`}>
+          <div className="hero">
+            <div className="hero-n">{selected.personalDay}</div>
             <div>
               <div className="cap">
                 {formatDate(selected.date)}
@@ -1375,11 +1357,10 @@ function DatesScreen({ birth }: { birth: string }) {
                 {PERSONAL_DAY[selected.personalDay].title}
                 <Master n={selected.personalDay} />
               </div>
-              <p className="lead">{PERSONAL_DAY[selected.personalDay].lead}</p>
             </div>
-            <div className="fig">{selected.personalDay}</div>
           </div>
-        </div>
+          <p className="lead">{PERSONAL_DAY[selected.personalDay].lead}</p>
+        </article>
       )}
     </>
   )
@@ -1397,11 +1378,9 @@ function Onboarding({ onDone }: { onDone: (name: string, birth: string) => void 
   }
   return (
     <div className="boot">
-      <div className="boot-mark" aria-hidden="true" />
-      <div className="hud-id">Numeroscope</div>
       <h2 className="screen-title">Добро пожаловать</h2>
       <p className="screen-sub">Имя и дата рождения — создадим профиль «Я».</p>
-      <div className="panel corners">
+      <div className="card">
         <NameField label="Имя и фамилия" value={name} onChange={setName} error={tried ? nameErr : null} />
         <DateField label="Дата рождения" value={birth} onChange={setBirth} mode="birth" required={tried} />
       </div>
@@ -1491,28 +1470,29 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
+    const el = document.querySelector('.pills button.on')
+    el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' as ScrollBehavior })
   }, [tab])
 
   const showBar = tab !== 'compat'
   const boot = needsOnboarding(profiles)
 
   return (
-    <div className={boot ? 'hud boot-mode' : 'hud'}>
-      <header className="hud-top">
-        <div className="hud-top-inner">
-          <div className="hud-id">Numeroscope</div>
-          <div className="hud-mod">{boot ? 'Старт' : TABS.find((x) => x.id === tab)?.label}</div>
+    <div className={boot ? 'app boot-mode' : 'app'}>
+      <header className="top">
+        <div className="top-row">
+          <div className="brand">Нумероскоп</div>
           <div className="seg" role="group" aria-label="Тема">
             <button type="button" className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>
-              Тёмн
+              Тёмная
             </button>
             <button type="button" className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>
-              Светл
+              Светлая
             </button>
           </div>
         </div>
         {!boot && (
-        <nav className="cmd">
+        <nav className="pills" aria-label="Разделы">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -1523,7 +1503,6 @@ export default function App() {
                 setTab(t.id)
               }}
             >
-              {t.icon}
               {t.label}
             </button>
           ))}
