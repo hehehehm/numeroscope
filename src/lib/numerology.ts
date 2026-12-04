@@ -386,3 +386,73 @@ export function currentPeriodIndex(cycles: LifeCycles, age: number): 1 | 2 | 3 |
   }
   return 4
 }
+
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate()
+}
+
+export function expressionUnits(text: string): { char: string; value: number }[] {
+  const units: { char: string; value: number }[] = []
+  for (const ch of text.toLowerCase()) {
+    if (ch >= '0' && ch <= '9') units.push({ char: ch, value: Number(ch) })
+    else if (LATIN[ch] !== undefined || CYRILLIC[ch] !== undefined) {
+      units.push({ char: ch.toUpperCase(), value: LATIN[ch] ?? CYRILLIC[ch] })
+    }
+  }
+  return units
+}
+
+export function expressionNumber(text: string): number | null {
+  const units = expressionUnits(text)
+  if (units.length === 0) return null
+  const sum = units.reduce((a, u) => a + u.value, 0)
+  if (sum === 0) return null
+  return reduceNumber(sum)
+}
+
+export type DayGoal = 'money' | 'love' | 'start' | 'rest'
+
+export const DAY_GOALS: Record<DayGoal, { label: string; numbers: number[]; hint: string }> = {
+  money: { label: 'Деньги', numbers: [4, 8, 22], hint: 'Личный день 4, 8 или 22' },
+  love: { label: 'Любовь', numbers: [2, 6, 11], hint: 'Личный день 2, 6 или 11' },
+  start: { label: 'Старт', numbers: [1, 5], hint: 'Личный день 1 или 5' },
+  rest: { label: 'Отдых', numbers: [3, 7, 9, 33], hint: 'Личный день 3, 7, 9 или 33' },
+}
+
+export interface CalendarDay {
+  date: BirthDate
+  personalDay: number
+  favorable: boolean
+}
+
+export function monthCalendar(birth: BirthDate, year: number, month: number, goal: DayGoal): CalendarDay[] {
+  const want = DAY_GOALS[goal].numbers
+  const last = daysInMonth(year, month)
+  const days: CalendarDay[] = []
+  for (let day = 1; day <= last; day++) {
+    const date = { year, month, day }
+    const personalDay = forecast(birth, date).personalDay
+    days.push({ date, personalDay, favorable: want.includes(personalDay) })
+  }
+  return days
+}
+
+export function mondayOffset(d: BirthDate): number {
+  return (weekday(d) + 6) % 7
+}
+
+export const WEEKDAYS_MON = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']
+export const MONTHS_FULL_RU = [
+  'январь',
+  'февраль',
+  'март',
+  'апрель',
+  'май',
+  'июнь',
+  'июль',
+  'август',
+  'сентябрь',
+  'октябрь',
+  'ноябрь',
+  'декабрь',
+]

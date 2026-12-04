@@ -91,3 +91,16 @@ export function newProfile(name = '', birth = '', label?: string): Profile {
     birth,
   }
 }
+
+function hasIdentity(p: Profile): boolean {
+  return Boolean(p.name.trim() && p.birth)
+}
+
+export function needsOnboarding(profiles: Profile[]): boolean {
+  if (profiles.some(hasIdentity)) return false
+  return read('ns.onboarded') !== '1'
+}
+
+export function markOnboarded() {
+  write('ns.onboarded', '1')
+}

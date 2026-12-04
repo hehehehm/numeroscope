@@ -3,28 +3,36 @@ import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import {
   WEEKDAYS_RU,
+  WEEKDAYS_MON,
   MONTHS_RU,
+  MONTHS_FULL_RU,
+  DAY_GOALS,
   addDays,
   ageOn,
   birthdayNumber,
   clampDay,
   compatibility,
   currentPeriodIndex,
+  expressionNumber,
   forecast,
   formatDate,
   karmicDebts,
   lifeCycles,
   lifePathNumber,
   maturityNumber,
+  mondayOffset,
+  monthCalendar,
   nameNumbers,
   parseDate,
   psychoMatrix,
   startOfWeek,
   type CyclePeriod,
+  type DayGoal,
   type KarmicDebt,
 } from './lib/numerology'
 import {
   BIRTHDAY,
+  BRAND,
   CHALLENGE,
   COMPAT_LEVEL,
   DESTINY,
@@ -49,6 +57,8 @@ import {
   loadActiveId,
   loadPartnerId,
   loadProfiles,
+  markOnboarded,
+  needsOnboarding,
   newProfile,
   saveActiveId,
   savePartnerId,
@@ -58,7 +68,7 @@ import {
 import { sharePng, shareText } from './lib/share'
 import { readTheme, renderPortraitPng } from './lib/exportPortrait'
 
-type Tab = 'portrait' | 'birth' | 'name' | 'compat' | 'matrix' | 'forecast'
+type Tab = 'portrait' | 'birth' | 'name' | 'compat' | 'matrix' | 'forecast' | 'dates'
 type Theme = 'dark' | 'light'
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -74,7 +84,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   },
   {
     id: 'birth',
-    label: 'Дата',
+    label: 'Путь',
     icon: (
       <svg viewBox="0 0 24 24">
         <rect x="3" y="5" width="18" height="16" />
@@ -120,6 +130,16 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
       </svg>
     ),
   },
+  {
+    id: 'dates',
+    label: 'Даты',
+    icon: (
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" />
+        <path d="M3 10h18M8 3v4M16 3v4M8 14h2M12 14h2M16 14h2M8 18h2M12 18h2" />
+      </svg>
+    ),
+  },
 ]
 
 const TITLES: Record<Tab, { title: string; sub: string }> = {
@@ -129,6 +149,7 @@ const TITLES: Record<Tab, { title: string; sub: string }> = {
   compat: { title: 'Совместимость', sub: 'Разбор по аспектам и сравнение матриц' },
   matrix: { title: 'Матрица Пифагора', sub: 'Психоматрица по методу Александрова' },
   forecast: { title: 'Прогноз', sub: 'Личный год, месяц, день, неделя и месяцы' },
+  dates: { title: 'Даты', sub: 'Благоприятные дни месяца под выбранную цель' },
 }
 
 function todayISO(): string {
@@ -176,9 +197,35 @@ function maskDate(raw: string): string {
   return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter((x) => x.length > 0).join('.')
 }
 
-function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function dateMessage(text: string, mode: 'birth' | 'any', required: boolean, complete: boolean): string | null {
+  if (!text) return required && complete ? 'Укажите дату' : null
+  if (text.length < 10) return complete ? 'Введите дату в формате дд.мм.гггг' : null
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text)
+  if (!m) return 'Введите дату в формате дд.мм.гггг'
+  const year = Number(m[3])
+  if (year < 1900 || year > 2100) return 'Год должен быть от 1900 до 2100'
+  const iso = toISO(text)
+  if (!iso) return 'Такой даты нет'
+  if (mode === 'birth' && iso > todayISO()) return 'Дата рождения не может быть в будущем'
+  return null
+}
+
+function DateField({
+  label,
+  value,
+  onChange,
+  mode = 'any',
+  required = false,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  mode?: 'birth' | 'any'
+  required?: boolean
+}) {
   const initial = parseDate(value)
   const [text, setText] = useState(initial ? formatDate(initial) : '')
+  const [touched, setTouched] = useState(false)
   useEffect(() => {
     const d = parseDate(value)
     if (d && toISO(text) !== value) setText(formatDate(d))
@@ -187,10 +234,16 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
   const onText = (raw: string) => {
     const masked = maskDate(raw)
     setText(masked)
-    onChange(toISO(masked))
+    const iso = toISO(masked)
+    if (iso && mode === 'birth' && iso > todayISO()) {
+      onChange('')
+      return
+    }
+    onChange(iso)
   }
+  const error = dateMessage(text, mode, required, touched)
   return (
-    <div className="field">
+    <div className={error ? 'field invalid' : 'field'}>
       <label>{label}</label>
       <div className="date-wrap">
         <input
@@ -200,6 +253,8 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
           placeholder="дд.мм.гггг"
           value={text}
           onChange={(e) => onText(e.target.value)}
+          onBlur={() => setTouched(true)}
+          aria-invalid={Boolean(error)}
         />
         <label className="date-pick" aria-label="Выбрать дату">
           <svg viewBox="0 0 24 24">
@@ -211,30 +266,60 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
             tabIndex={-1}
             value={parseDate(value) ? value : ''}
             min="1900-01-01"
-            max="2100-12-31"
+            max={mode === 'birth' ? todayISO() : '2100-12-31'}
             onChange={(e) => {
-              onChange(e.target.value)
-              const d = parseDate(e.target.value)
+              const next = e.target.value
+              const d = parseDate(next)
               setText(d ? formatDate(d) : '')
+              setTouched(true)
+              if (mode === 'birth' && next && next > todayISO()) {
+                onChange('')
+                return
+              }
+              onChange(next)
             }}
           />
         </label>
       </div>
+      {error && <p className="field-msg">{error}</p>}
     </div>
   )
 }
 
-function NameField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function NameField({
+  label,
+  value,
+  onChange,
+  placeholder = 'Например: Анна Смирнова',
+  error,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  placeholder?: string
+  error?: string | null
+}) {
   return (
-    <div className="field">
+    <div className={error ? 'field invalid' : 'field'}>
       <label>{label}</label>
       <input
         type="text"
         value={value}
-        placeholder="Например: Анна Смирнова"
+        placeholder={placeholder}
         autoComplete="off"
+        aria-invalid={Boolean(error)}
         onChange={(e) => onChange(e.target.value)}
       />
+      {error && <p className="field-msg">{error}</p>}
+    </div>
+  )
+}
+
+function EmptyState({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="panel corners empty-state">
+      <div className="cap">{title}</div>
+      <p>{text}</p>
     </div>
   )
 }
@@ -505,19 +590,26 @@ function AddProfileCard({
   const [name, setName] = useState('')
   const [birth, setBirth] = useState('')
   const [label, setLabel] = useState('')
+  const [tried, setTried] = useState(false)
+  const nameErr = !name.trim() ? 'Укажите имя' : nameNumbers(name) ? null : 'Введите имя буквами (кириллица или латиница)'
+  const save = () => {
+    setTried(true)
+    if (nameErr || !parseDate(birth)) return
+    onSave(newProfile(name.trim(), birth, label || undefined))
+  }
   return (
     <div className="panel">
-      <div className="cap" style={{ marginBottom: 10 }}>
+      <div className="cap" style={{ marginBottom: 8 }}>
         Новый профиль
       </div>
       <div className="field">
         <label>Короткое имя</label>
         <input type="text" value={label} placeholder="Например: Мама" onChange={(e) => setLabel(e.target.value)} />
       </div>
-      <NameField label="Имя и фамилия" value={name} onChange={setName} />
-      <DateField label="Дата рождения" value={birth} onChange={setBirth} />
+      <NameField label="Имя и фамилия" value={name} onChange={setName} error={tried ? nameErr : null} />
+      <DateField label="Дата рождения" value={birth} onChange={setBirth} mode="birth" required={tried} />
       <div className="btn-row">
-        <button type="button" className="btn primary" onClick={() => onSave(newProfile(name, birth, label || undefined))}>
+        <button type="button" className="btn primary" onClick={save}>
           Сохранить
         </button>
         <button type="button" className="ghost-btn" onClick={onCancel}>
@@ -611,7 +703,7 @@ function BirthScreen({ birth, setBirth, name }: { birth: string; setBirth: (v: s
   return (
     <>
       <div className="panel">
-        <DateField label="Дата рождения" value={birth} onChange={setBirth} />
+        <DateField label="Дата рождения" value={birth} onChange={setBirth} mode="birth" />
       </div>
       {d ? (
         <>
@@ -646,7 +738,7 @@ function BirthScreen({ birth, setBirth, name }: { birth: string; setBirth: (v: s
           {text && <ShareButton title="Нумероскоп — дата рождения" text={text} />}
         </>
       ) : (
-        <p className="hint">Укажите дату рождения, чтобы увидеть ваши числа.</p>
+        <EmptyState title="Нет даты" text="Укажите дату рождения, чтобы увидеть ваши числа." />
       )}
     </>
   )
@@ -655,6 +747,11 @@ function BirthScreen({ birth, setBirth, name }: { birth: string; setBirth: (v: s
 function NameScreen({ name, setName }: { name: string; setName: (v: string) => void }) {
   const nn = nameNumbers(name)
   const text = nameShare(name)
+  const [brand, setBrand] = useState('')
+  const [brandTried, setBrandTried] = useState(false)
+  const expr = expressionNumber(brand)
+  const brandErr = brandTried && !expr ? 'Введите буквы или цифры — бренд, ник, адрес или телефон' : null
+  const brandInfo = expr != null ? BRAND[expr] : null
   return (
     <>
       <div className="panel">
@@ -671,7 +768,39 @@ function NameScreen({ name, setName }: { name: string; setName: (v: string) => v
           {text && <ShareButton title="Нумероскоп — имя" text={text} />}
         </>
       ) : (
-        <p className="hint">Введите имя кириллицей или латиницей.</p>
+        <EmptyState title="Нет имени" text="Введите имя кириллицей или латиницей." />
+      )}
+      <h3 className="section-title">Бренд, ник, адрес, телефон</h3>
+      <div className="panel">
+        <NameField
+          label="Свободный текст или цифры"
+          value={brand}
+          onChange={(v) => {
+            setBrand(v)
+            if (v.trim().length > 0) setBrandTried(true)
+          }}
+          placeholder="Например: Aurora, @nick, Ленина 15, +7 916 123 45 67"
+          error={brandErr}
+        />
+      </div>
+      {brandInfo && expr != null ? (
+        <div className="panel corners">
+          <div className="readout">
+            <div>
+              <div className="cap">Число выражения</div>
+              <div className="title">
+                {brandInfo.title}
+                <Master n={expr} />
+              </div>
+              <p className="lead">{brandInfo.text}</p>
+            </div>
+            <div className="fig">{expr}</div>
+          </div>
+        </div>
+      ) : (
+        brand.trim() === '' && (
+          <EmptyState title="Проверка имени" text="Введите бренд, ник, адрес или номер телефона, чтобы увидеть число выражения." />
+        )
       )}
     </>
   )
@@ -722,14 +851,14 @@ function CompatScreen({
             <span>A</span>
             {a.label || 'Первый человек'}
           </div>
-          <DateField label="Дата рождения" value={a.birth} onChange={(v) => setA({ birth: v })} />
+          <DateField label="Дата рождения" value={a.birth} onChange={(v) => setA({ birth: v })} mode="birth" />
           <NameField label="Имя и фамилия" value={a.name} onChange={(v) => setA({ name: v })} />
           <div className="hair" />
           <div className="person-tag">
             <span>B</span>
             {b.label || 'Второй человек'}
           </div>
-          <DateField label="Дата рождения" value={b.birth} onChange={(v) => setB({ birth: v })} />
+          <DateField label="Дата рождения" value={b.birth} onChange={(v) => setB({ birth: v })} mode="birth" />
           <NameField label="Имя и фамилия" value={b.name} onChange={(v) => setB({ name: v })} />
           {filled && (
             <div className="btn-row">
@@ -796,7 +925,7 @@ function CompatScreen({
           {text && <ShareButton title="Нумероскоп — совместимость" text={text} />}
         </>
       ) : (
-        <p className="hint">Заполните дату рождения и имя обоих людей.</p>
+        <EmptyState title="Недостаточно данных" text="Заполните дату рождения и имя обоих людей." />
       )}
     </>
   )
@@ -880,7 +1009,7 @@ function MatrixScreen({ birth, name }: { birth: string; name: string }) {
           {text && <ShareButton title="Нумероскоп — матрица Пифагора" text={text} />}
         </>
       ) : (
-        <p className="hint">Укажите дату рождения в профиле, чтобы построить матрицу.</p>
+        <EmptyState title="Нет даты" text="Укажите дату рождения в профиле, чтобы построить матрицу." />
       )}
     </>
   )
@@ -976,7 +1105,7 @@ function ForecastScreen({
           {text && <ShareButton title="Нумероскоп — прогноз" text={text} />}
         </>
       ) : (
-        <p className="hint">Укажите дату рождения в профиле и дату прогноза.</p>
+        <EmptyState title="Нет даты" text="Укажите дату рождения в профиле и дату прогноза." />
       )}
     </>
   )
@@ -1069,7 +1198,7 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
             value={profile.name}
             onChange={(v) => onChange({ name: v, label: profile.isSelf ? 'Я' : firstWord(v) || profile.label })}
           />
-          <DateField label="Дата рождения" value={profile.birth} onChange={(v) => onChange({ birth: v })} />
+          <DateField label="Дата рождения" value={profile.birth} onChange={(v) => onChange({ birth: v })} mode="birth" />
           {filled && (
             <button type="button" className="ghost-btn" onClick={() => setEditing(false)}>
               Готово
@@ -1140,8 +1269,148 @@ function PortraitScreen({ profile, onChange }: { profile: Profile; onChange: (pa
         )}
         {note && <div className="toast">{note}</div>}
       </div>
-      {!d && !nn && <p className="hint">Заполните имя и дату рождения профиля «Я», чтобы увидеть портрет.</p>}
+      {!d && !nn && <EmptyState title="Пустой портрет" text="Заполните имя и дату рождения профиля, чтобы увидеть сводку." />}
     </>
+  )
+}
+
+function DatesScreen({ birth }: { birth: string }) {
+  const today = parseDate(todayISO())!
+  const [cursor, setCursor] = useState({ year: today.year, month: today.month })
+  const [goal, setGoal] = useState<DayGoal>('money')
+  const [picked, setPicked] = useState<number | null>(today.day)
+  const d = parseDate(birth)
+  const shift = (delta: number) => {
+    const dt = new Date(cursor.year, cursor.month - 1 + delta, 1)
+    setCursor({ year: dt.getFullYear(), month: dt.getMonth() + 1 })
+    setPicked(null)
+  }
+  const days = d ? monthCalendar(d, cursor.year, cursor.month, goal) : []
+  const lead = mondayOffset({ year: cursor.year, month: cursor.month, day: 1 })
+  const blanks = lead
+  const selected = picked != null ? days.find((x) => x.date.day === picked) : undefined
+  const hits = days.filter((x) => x.favorable)
+  const isToday = (day: number) => today.year === cursor.year && today.month === cursor.month && today.day === day
+  const title = `${MONTHS_FULL_RU[cursor.month - 1]} ${cursor.year}`
+  if (!d) {
+    return <EmptyState title="Нет даты рождения" text="Укажите дату рождения профиля, чтобы подобрать благоприятные дни." />
+  }
+  return (
+    <>
+      <div className="slots" role="group" aria-label="Цель">
+        {(Object.keys(DAY_GOALS) as DayGoal[]).map((id) => (
+          <button key={id} type="button" className={goal === id ? 'chip on' : 'chip'} onClick={() => setGoal(id)}>
+            {DAY_GOALS[id].label}
+          </button>
+        ))}
+      </div>
+      <p className="screen-sub" style={{ marginTop: -8 }}>{DAY_GOALS[goal].hint}</p>
+      <div className="cal-nav">
+        <button type="button" aria-label="Предыдущий месяц" onClick={() => shift(-1)}>
+          ‹
+        </button>
+        <div className="cap">{title}</div>
+        <button type="button" aria-label="Следующий месяц" onClick={() => shift(1)}>
+          ›
+        </button>
+      </div>
+      <div className="cal">
+        {WEEKDAYS_MON.map((w) => (
+          <div className="cal-hd" key={w}>
+            {w}
+          </div>
+        ))}
+        {Array.from({ length: blanks }, (_, i) => (
+          <div className="cal-cell blank" key={`b${i}`} />
+        ))}
+        {days.map((cell) => {
+          const on = picked === cell.date.day
+          const cls = [
+            'cal-cell',
+            cell.favorable ? 'hit' : '',
+            isToday(cell.date.day) ? 'today' : '',
+            on ? 'on' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+          return (
+            <button
+              key={cell.date.day}
+              type="button"
+              className={cls}
+              onClick={() => setPicked(cell.date.day)}
+              aria-pressed={on}
+            >
+              <b>{cell.date.day}</b>
+              <small>{cell.personalDay}</small>
+            </button>
+          )
+        })}
+        {Array.from({ length: (7 - ((blanks + days.length) % 7)) % 7 }, (_, i) => (
+          <div className="cal-cell blank" key={`t${i}`} />
+        ))}
+      </div>
+      <div className="cal-leg">
+        <span>
+          <i />
+          Благоприятный день
+        </span>
+        <span>
+          <i className="today-mark" />
+          Сегодня
+        </span>
+      </div>
+      {hits.length === 0 && (
+        <EmptyState title="Нет совпадений" text={`В этом месяце нет дней с личным числом под цель «${DAY_GOALS[goal].label}».`} />
+      )}
+      {selected && (
+        <div className={`panel ${selected.favorable ? 'corners' : ''}`}>
+          <div className="readout">
+            <div>
+              <div className="cap">
+                {formatDate(selected.date)}
+                {selected.favorable ? ' · подходит' : ' · другое число'}
+              </div>
+              <div className="title">
+                {PERSONAL_DAY[selected.personalDay].title}
+                <Master n={selected.personalDay} />
+              </div>
+              <p className="lead">{PERSONAL_DAY[selected.personalDay].lead}</p>
+            </div>
+            <div className="fig">{selected.personalDay}</div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+function Onboarding({ onDone }: { onDone: (name: string, birth: string) => void }) {
+  const [name, setName] = useState('')
+  const [birth, setBirth] = useState('')
+  const [tried, setTried] = useState(false)
+  const nameErr = !name.trim() ? 'Укажите имя' : nameNumbers(name) ? null : 'Введите имя буквами (кириллица или латиница)'
+  const submit = () => {
+    setTried(true)
+    if (nameErr || !parseDate(birth)) return
+    onDone(name.trim(), birth)
+  }
+  return (
+    <div className="boot">
+      <div className="boot-mark" aria-hidden="true" />
+      <div className="hud-id">Numeroscope</div>
+      <h2 className="screen-title">Добро пожаловать</h2>
+      <p className="screen-sub">Имя и дата рождения — создадим профиль «Я».</p>
+      <div className="panel corners">
+        <NameField label="Имя и фамилия" value={name} onChange={setName} error={tried ? nameErr : null} />
+        <DateField label="Дата рождения" value={birth} onChange={setBirth} mode="birth" required={tried} />
+      </div>
+      <div className="btn-row">
+        <button type="button" className="btn primary" onClick={submit}>
+          Продолжить
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -1225,13 +1494,14 @@ export default function App() {
   }, [tab])
 
   const showBar = tab !== 'compat'
+  const boot = needsOnboarding(profiles)
 
   return (
-    <div className="hud">
+    <div className={boot ? 'hud boot-mode' : 'hud'}>
       <header className="hud-top">
         <div className="hud-top-inner">
           <div className="hud-id">Numeroscope</div>
-          <div className="hud-mod">{TABS.find((x) => x.id === tab)?.label}</div>
+          <div className="hud-mod">{boot ? 'Старт' : TABS.find((x) => x.id === tab)?.label}</div>
           <div className="seg" role="group" aria-label="Тема">
             <button type="button" className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>
               Тёмн
@@ -1241,6 +1511,7 @@ export default function App() {
             </button>
           </div>
         </div>
+        {!boot && (
         <nav className="cmd">
           {TABS.map((t) => (
             <button
@@ -1257,7 +1528,18 @@ export default function App() {
             </button>
           ))}
         </nav>
+        )}
       </header>
+      {boot ? (
+        <Onboarding
+          onDone={(name, birth) => {
+            setProfiles((list) =>
+              list.map((p) => (p.isSelf ? { ...p, name, birth, label: 'Я' } : p)),
+            )
+            markOnboarded()
+          }}
+        />
+      ) : (
       <main>
         <h2 className="screen-title">{TITLES[tab].title}</h2>
         <p className="screen-sub">{TITLES[tab].sub}</p>
@@ -1317,8 +1599,10 @@ export default function App() {
         {tab === 'forecast' && (
           <ForecastScreen birth={active.birth} name={active.name} target={target} setTarget={setTarget} />
         )}
+        {tab === 'dates' && <DatesScreen birth={active.birth} />}
         <div className="content-end" />
       </main>
+      )}
     </div>
   )
 }
