@@ -1412,3 +1412,353 @@ button:focus-visible,
 .brand {
   text-shadow: 0 1px 12px var(--title-glow);
 }
+
+.hub {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.hub-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 24px;
+  padding: 18px 20px;
+  background: var(--panel-frost);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.hub-item b {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.hub-item small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.hub-item i {
+  font-style: normal;
+  font-size: 28px;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.back-link {
+  display: inline-flex;
+  margin: 4px 0 16px;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rich-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.rich-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.rich-title {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.rich .lead {
+  margin: 0;
+}
+
+.cycle9 {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.c9 {
+  border-radius: 16px;
+  padding: 10px 2px;
+  text-align: center;
+  background: var(--chip);
+  color: var(--ink);
+}
+
+.c9 small {
+  display: block;
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.c9 b {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.c9.on {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.octa-wrap {
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.octa {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.octa-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-opacity: 0.35;
+  stroke-width: 1.5;
+}
+
+.octa-line.thin {
+  stroke-opacity: 0.2;
+}
+
+.octa-node {
+  cursor: pointer;
+}
+
+.octa-node circle {
+  fill: var(--chip);
+  stroke: var(--ink);
+  stroke-opacity: 0.35;
+  stroke-width: 1.2;
+}
+
+.octa-node text {
+  fill: var(--ink);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.octa-node.on circle {
+  fill: var(--ink);
+  stroke-opacity: 1;
+}
+
+.octa-node.on text {
+  fill: var(--bg);
+}
+
+.hint {
+  margin: -4px 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+  text-shadow: 0 1px 10px var(--title-glow);
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(128, 118, 140, 0.35);
+  font-size: 15px;
+}
+
+.kv span {
+  opacity: 0.75;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.switch {
+  position: relative;
+  width: 54px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chip);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.switch i {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.6;
+}
+
+.switch.on {
+  background: var(--ink);
+}
+
+.switch.on i {
+  left: 26px;
+  background: var(--bg);
+  opacity: 1;
+}
+
+.time-input {
+  border: 0;
+  border-radius: 14px;
+  padding: 8px 12px;
+  background: var(--inset-frost);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.app[data-screen='more'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #ff4d6a 0%, transparent 56%),
+    radial-gradient(ellipse 80% 60% at 100% 0%, #7a4dff 0%, transparent 52%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, #12b5a8 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 92%, #ffb21c 0%, transparent 50%),
+    radial-gradient(ellipse 50% 40% at 50% 45%, #2f6bff 0%, transparent 55%),
+    #1a1024;
+}
+
+.app[data-screen='cycles'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 100% 0%, #2f6bff 0%, transparent 56%),
+    radial-gradient(ellipse 80% 60% at 0% 10%, #7a4dff 0%, transparent 52%),
+    radial-gradient(ellipse 70% 55% at 10% 100%, #12b5a8 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, #ff5a6a 0%, transparent 50%),
+    #1a1024;
+}
+
+.app[data-screen='destiny'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #7a4dff 0%, transparent 56%),
+    radial-gradient(ellipse 80% 60% at 100% 5%, #ff4d8a 0%, transparent 52%),
+    radial-gradient(ellipse 70% 55% at 100% 100%, #ffb21c 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, #2f6bff 0%, transparent 50%),
+    #1a1024;
+}
+
+.app[data-screen='vedic'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 100% 0%, #ffb014 0%, transparent 56%),
+    radial-gradient(ellipse 80% 60% at 0% 0%, #ff6a3c 0%, transparent 52%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, #7a4dff 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, #12b5a8 0%, transparent 50%),
+    #1a1024;
+}
+
+.app[data-screen='events'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #ff4d8a 0%, transparent 56%),
+    radial-gradient(ellipse 80% 60% at 100% 0%, #ffb014 0%, transparent 52%),
+    radial-gradient(ellipse 70% 55% at 100% 100%, #2f6bff 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, #12b5a8 0%, transparent 50%),
+    #1a1024;
+}
+
+.app[data-screen='child'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #12c4b0 0%, transparent 56%),
+    radial-gradient(ellipse 80% 60% at 100% 0%, #ff8ab0 0%, transparent 52%),
+    radial-gradient(ellipse 70% 55% at 100% 100%, #ffd24a 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, #7a4dff 0%, transparent 50%),
+    #1a1024;
+}
+
+.app[data-screen='notify'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 100% 0%, #2f6bff 0%, transparent 56%),
+    radial-gradient(ellipse 80% 60% at 0% 0%, #12b5a8 0%, transparent 52%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, #ffb21c 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, #ff5a6a 0%, transparent 50%),
+    #1a1024;
+}
+
+[data-theme='light'] .app[data-screen='more'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #ff7a8a 0%, transparent 58%),
+    radial-gradient(ellipse 80% 60% at 100% 0%, #9a6dff 0%, transparent 54%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, #2ed4c4 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, #ffc84a 0%, transparent 52%),
+    radial-gradient(ellipse 50% 40% at 50% 45%, #5a8cff 0%, transparent 52%),
+    #f4e6ef;
+}
+
+[data-theme='light'] .app[data-screen='cycles'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 100% 0%, #5a8cff 0%, transparent 58%),
+    radial-gradient(ellipse 80% 60% at 0% 10%, #9a6dff 0%, transparent 54%),
+    radial-gradient(ellipse 70% 55% at 10% 100%, #2ed4c4 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, #ff7a8a 0%, transparent 52%),
+    #eef0fa;
+}
+
+[data-theme='light'] .app[data-screen='destiny'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #9a6dff 0%, transparent 58%),
+    radial-gradient(ellipse 80% 60% at 100% 5%, #ff7aa8 0%, transparent 54%),
+    radial-gradient(ellipse 70% 55% at 100% 100%, #ffc84a 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, #5a8cff 0%, transparent 52%),
+    #f1e9fa;
+}
+
+[data-theme='light'] .app[data-screen='vedic'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 100% 0%, #ffc84a 0%, transparent 58%),
+    radial-gradient(ellipse 80% 60% at 0% 0%, #ff8a5a 0%, transparent 54%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, #9a6dff 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, #2ed4c4 0%, transparent 52%),
+    #f8efe0;
+}
+
+[data-theme='light'] .app[data-screen='events'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #ff7aa8 0%, transparent 58%),
+    radial-gradient(ellipse 80% 60% at 100% 0%, #ffc84a 0%, transparent 54%),
+    radial-gradient(ellipse 70% 55% at 100% 100%, #5a8cff 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, #2ed4c4 0%, transparent 52%),
+    #f8e9ef;
+}
+
+[data-theme='light'] .app[data-screen='child'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 0% 0%, #2ed4c4 0%, transparent 58%),
+    radial-gradient(ellipse 80% 60% at 100% 0%, #ff9ac0 0%, transparent 54%),
+    radial-gradient(ellipse 70% 55% at 100% 100%, #ffd86a 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, #9a6dff 0%, transparent 52%),
+    #e8f6f2;
+}
+
+[data-theme='light'] .app[data-screen='notify'] {
+  --mesh: radial-gradient(ellipse 90% 70% at 100% 0%, #5a8cff 0%, transparent 58%),
+    radial-gradient(ellipse 80% 60% at 0% 0%, #2ed4c4 0%, transparent 54%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, #ffc84a 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, #ff7a8a 0%, transparent 52%),
+    #e9f1fa;
+}

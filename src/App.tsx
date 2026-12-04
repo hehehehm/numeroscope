@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import {
@@ -66,79 +66,75 @@ import {
   type Profile,
 } from './lib/profiles'
 import { sharePng, shareText } from './lib/share'
+import { DateField, Deck, EmptyState, Master, NameField, todayISO } from './ui'
+import {
+  ChildScreen,
+  CompatDeep,
+  CyclesScreen,
+  DestinyScreen,
+  EventsScreen,
+  NameExtras,
+  NotifyScreen,
+  PsychoRich,
+  VedicScreen,
+} from './screens/ExtraScreens'
+import { applyNotify, loadNotify } from './lib/notify'
 import { readTheme, renderPortraitPng } from './lib/exportPortrait'
 
-type Tab = 'portrait' | 'birth' | 'name' | 'compat' | 'matrix' | 'forecast' | 'dates'
+type Tab =
+  | 'portrait'
+  | 'birth'
+  | 'name'
+  | 'compat'
+  | 'more'
+  | 'matrix'
+  | 'forecast'
+  | 'dates'
+  | 'cycles'
+  | 'destiny'
+  | 'vedic'
+  | 'events'
+  | 'child'
+  | 'notify'
 type Theme = 'dark' | 'light'
 
-const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'portrait', label: 'Портрет' },
+  { id: 'birth', label: 'Путь' },
+  { id: 'name', label: 'Имя' },
+  { id: 'compat', label: 'Пара' },
+  { id: 'more', label: 'Ещё' },
+]
+
+const ALL_TABS: Tab[] = ['portrait', 'birth', 'name', 'compat', 'more', 'matrix', 'forecast', 'dates', 'cycles', 'destiny', 'vedic', 'events', 'child', 'notify']
+
+const HUB_GROUPS: { title: string; items: { id: Tab; label: string; sub: string }[] }[] = [
   {
-    id: 'portrait',
-    label: 'Портрет',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="8" r="3.2" />
-        <path d="M5.5 19c1.2-3.4 3.3-5 6.5-5s5.3 1.6 6.5 5" />
-      </svg>
-    ),
+    title: 'Матрицы и системы',
+    items: [
+      { id: 'matrix', label: 'Матрица Пифагора', sub: 'Психоматрица и подробные трактовки линий' },
+      { id: 'destiny', label: 'Матрица судьбы', sub: '22 аркана, октограмма по методу Ладини' },
+      { id: 'vedic', label: 'Ведическая нумерология', sub: 'Психическое число, судьба, имя, планеты' },
+    ],
   },
   {
-    id: 'birth',
-    label: 'Путь',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <rect x="3" y="5" width="18" height="16" />
-        <path d="M3 10h18M8 3v4M16 3v4" />
-      </svg>
-    ),
+    title: 'Время',
+    items: [
+      { id: 'forecast', label: 'Прогноз', sub: 'Личный год, месяц, день, неделя' },
+      { id: 'dates', label: 'Даты', sub: 'Благоприятные дни месяца' },
+      { id: 'cycles', label: 'Циклы', sub: 'Три жизненных цикла, 9-летний цикл, универсальные вибрации' },
+    ],
   },
   {
-    id: 'name',
-    label: 'Имя',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <path d="M5 19 12 5l7 14M8 14h8" />
-      </svg>
-    ),
+    title: 'События и имена',
+    items: [
+      { id: 'events', label: 'События', sub: 'Квартира, машина, телефон, свадьба, сделка' },
+      { id: 'child', label: 'Имя ребёнка', sub: 'Подбор имени по дате рождения' },
+    ],
   },
   {
-    id: 'compat',
-    label: 'Пара',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <path d="M8 14a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zM16 14a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
-        <path d="M3.5 20c.8-2.6 2.5-4 4.5-4s3.7 1.4 4.5 4M11.5 20c.8-2.6 2.5-4 4.5-4s3.7 1.4 4.5 4" />
-      </svg>
-    ),
-  },
-  {
-    id: 'matrix',
-    label: 'Матрица',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <rect x="3" y="3" width="18" height="18" />
-        <path d="M9 3v18M15 3v18M3 9h18M3 15h18" />
-      </svg>
-    ),
-  },
-  {
-    id: 'forecast',
-    label: 'Прогноз',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <path d="M4 6h16M4 12h16M4 18h10" />
-      </svg>
-    ),
-  },
-  {
-    id: 'dates',
-    label: 'Даты',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <rect x="3" y="5" width="18" height="16" />
-        <path d="M3 10h18M8 3v4M16 3v4M8 14h2M12 14h2M16 14h2M8 18h2M12 18h2" />
-      </svg>
-    ),
+    title: 'Приложение',
+    items: [{ id: 'notify', label: 'Уведомления', sub: 'Ежедневный прогноз дня' }],
   },
 ]
 
@@ -150,16 +146,13 @@ const TITLES: Record<Tab, { title: string; sub: string }> = {
   matrix: { title: 'Матрица Пифагора', sub: 'Психоматрица по методу Александрова' },
   forecast: { title: 'Прогноз', sub: 'Личный год, месяц, день, неделя и месяцы' },
   dates: { title: 'Даты', sub: 'Благоприятные дни месяца под выбранную цель' },
-}
-
-function todayISO(): string {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-function isMaster(n: number) {
-  return n === 11 || n === 22 || n === 33
+  more: { title: 'Ещё', sub: 'Все разделы нумерологии в одном месте' },
+  cycles: { title: 'Циклы', sub: 'Три жизненных цикла, девятилетний цикл, универсальный год, месяц и день' },
+  destiny: { title: 'Матрица судьбы', sub: '22 аркана и октограмма по методу Ладини' },
+  vedic: { title: 'Ведическая нумерология', sub: 'Психическое число, число судьбы и число имени с планетами' },
+  events: { title: 'События', sub: 'Квартира, машина, телефон, дата свадьбы или сделки' },
+  child: { title: 'Имя ребёнка', sub: 'Имена из встроенного списка, гармоничные с датой рождения' },
+  notify: { title: 'Уведомления', sub: 'Ежедневный прогноз дня в выбранное время' },
 }
 
 function loadTheme(): Theme {
@@ -183,153 +176,6 @@ function applyTheme(theme: Theme) {
     StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => {})
     StatusBar.setBackgroundColor({ color: theme === 'light' ? '#F4E6EF' : '#1A1024' }).catch(() => {})
   }
-}
-
-function toISO(text: string): string {
-  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text)
-  if (!m) return ''
-  const iso = `${m[3]}-${m[2]}-${m[1]}`
-  return parseDate(iso) ? iso : ''
-}
-
-function maskDate(raw: string): string {
-  const d = raw.replace(/\D/g, '').slice(0, 8)
-  return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter((x) => x.length > 0).join('.')
-}
-
-function dateMessage(text: string, mode: 'birth' | 'any', required: boolean, complete: boolean): string | null {
-  if (!text) return required && complete ? 'Укажите дату' : null
-  if (text.length < 10) return complete ? 'Введите дату в формате дд.мм.гггг' : null
-  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text)
-  if (!m) return 'Введите дату в формате дд.мм.гггг'
-  const year = Number(m[3])
-  if (year < 1900 || year > 2100) return 'Год должен быть от 1900 до 2100'
-  const iso = toISO(text)
-  if (!iso) return 'Такой даты нет'
-  if (mode === 'birth' && iso > todayISO()) return 'Дата рождения не может быть в будущем'
-  return null
-}
-
-function DateField({
-  label,
-  value,
-  onChange,
-  mode = 'any',
-  required = false,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  mode?: 'birth' | 'any'
-  required?: boolean
-}) {
-  const initial = parseDate(value)
-  const [text, setText] = useState(initial ? formatDate(initial) : '')
-  const [touched, setTouched] = useState(false)
-  useEffect(() => {
-    const d = parseDate(value)
-    if (d && toISO(text) !== value) setText(formatDate(d))
-    if (!value && text && !d) setText('')
-  }, [value])
-  const onText = (raw: string) => {
-    const masked = maskDate(raw)
-    setText(masked)
-    const iso = toISO(masked)
-    if (iso && mode === 'birth' && iso > todayISO()) {
-      onChange('')
-      return
-    }
-    onChange(iso)
-  }
-  const error = dateMessage(text, mode, required, touched)
-  return (
-    <div className={error ? 'field invalid' : 'field'}>
-      <label>{label}</label>
-      <div className="date-wrap">
-        <input
-          className="date-text"
-          type="text"
-          inputMode="numeric"
-          placeholder="дд.мм.гггг"
-          value={text}
-          onChange={(e) => onText(e.target.value)}
-          onBlur={() => setTouched(true)}
-          aria-invalid={Boolean(error)}
-        />
-        <label className="date-pick" aria-label="Выбрать дату">
-          <svg viewBox="0 0 24 24">
-            <rect x="3" y="5" width="18" height="16" />
-            <path d="M3 10h18M8 3v4M16 3v4" />
-          </svg>
-          <input
-            type="date"
-            tabIndex={-1}
-            value={parseDate(value) ? value : ''}
-            min="1900-01-01"
-            max={mode === 'birth' ? todayISO() : '2100-12-31'}
-            onChange={(e) => {
-              const next = e.target.value
-              const d = parseDate(next)
-              setText(d ? formatDate(d) : '')
-              setTouched(true)
-              if (mode === 'birth' && next && next > todayISO()) {
-                onChange('')
-                return
-              }
-              onChange(next)
-            }}
-          />
-        </label>
-      </div>
-      {error && <p className="field-msg">{error}</p>}
-    </div>
-  )
-}
-
-function NameField({
-  label,
-  value,
-  onChange,
-  placeholder = 'Например: Анна Смирнова',
-  error,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  placeholder?: string
-  error?: string | null
-}) {
-  return (
-    <div className={error ? 'field invalid' : 'field'}>
-      <label>{label}</label>
-      <input
-        type="text"
-        value={value}
-        placeholder={placeholder}
-        autoComplete="off"
-        aria-invalid={Boolean(error)}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {error && <p className="field-msg">{error}</p>}
-    </div>
-  )
-}
-
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="empty-state">
-      <div className="cap">{title}</div>
-      <p>{text}</p>
-    </div>
-  )
-}
-
-function Deck({ children }: { children: ReactNode }) {
-  return <div className="deck">{children}</div>
-}
-
-function Master({ n }: { n: number }) {
-  return isMaster(n) ? <span className="master">мастер</span> : null
 }
 
 function Fold({ label, text }: { label: string; text: string }) {
@@ -729,7 +575,7 @@ function BirthScreen({ birth, setBirth, name }: { birth: string; setBirth: (v: s
   )
 }
 
-function NameScreen({ name, setName }: { name: string; setName: (v: string) => void }) {
+function NameScreen({ name, setName, birth }: { name: string; setName: (v: string) => void; birth: string }) {
   const nn = nameNumbers(name)
   const text = nameShare(name)
   const [brand, setBrand] = useState('')
@@ -751,6 +597,7 @@ function NameScreen({ name, setName }: { name: string; setName: (v: string) => v
           </Deck>
           <Letters name={name} />
           {text && <ShareButton title="Нумероскоп — имя" text={text} />}
+          <NameExtras name={name} birth={birth} />
         </>
       ) : (
         <EmptyState title="Нет имени" text="Введите имя кириллицей или латиницей." />
@@ -902,6 +749,7 @@ function CompatScreen({
               </article>
             ))}
           </Deck>
+          <CompatDeep a={a} b={b} />
           <div className="section-title">Матрицы рядом</div>
           <div className="dual">
             <MiniMatrix birth={a.birth} label={a.name || a.label || 'A'} />
@@ -985,6 +833,7 @@ function MatrixScreen({ birth, name }: { birth: string; name: string }) {
               )
             })}
           </div>
+          <PsychoRich birth={birth} />
           {text && <ShareButton title="Нумероскоп — матрица Пифагора" text={text} />}
         </>
       ) : (
@@ -1393,10 +1242,34 @@ function Onboarding({ onDone }: { onDone: (name: string, birth: string) => void 
   )
 }
 
+
+function MoreScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
+  return (
+    <>
+      {HUB_GROUPS.map((g) => (
+        <div key={g.title}>
+          <h3 className="section-title">{g.title}</h3>
+          <div className="hub">
+            {g.items.map((it) => (
+              <button type="button" className="hub-item" key={it.id} onClick={() => onOpen(it.id)}>
+                <span>
+                  <b>{it.label}</b>
+                  <small>{it.sub}</small>
+                </span>
+                <i aria-hidden="true">›</i>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>(() => {
     const h = window.location.hash.replace('#', '') as Tab
-    return TABS.some((t) => t.id === h) ? h : 'portrait'
+    return ALL_TABS.includes(h) ? h : 'portrait'
   })
   const [theme, setTheme] = useState<Theme>(loadTheme)
 
@@ -1407,7 +1280,7 @@ export default function App() {
   useEffect(() => {
     const onHash = () => {
       const h = window.location.hash.replace('#', '') as Tab
-      if (TABS.some((t) => t.id === h)) setTab(h)
+      if (ALL_TABS.includes(h)) setTab(h)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -1437,6 +1310,11 @@ export default function App() {
     }
     return { id: '', label: 'Второй человек', name: '', birth: '' }
   }, [profiles, partnerId])
+
+  useEffect(() => {
+    const s = loadNotify()
+    if (s.enabled) applyNotify(s, active.birth)
+  }, [active.birth])
 
   const patchProfile = (id: string, patch: Partial<Profile>) => {
     if (!id) {
@@ -1474,7 +1352,12 @@ export default function App() {
     el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' as ScrollBehavior })
   }, [tab])
 
-  const showBar = tab !== 'compat'
+  const showBar = tab !== 'compat' && tab !== 'more'
+  const primary: Tab[] = ['portrait', 'birth', 'name', 'compat']
+  const go = (t: Tab) => {
+    window.location.hash = t
+    setTab(t)
+  }
   const boot = needsOnboarding(profiles)
 
   return (
@@ -1497,11 +1380,8 @@ export default function App() {
             <button
               key={t.id}
               type="button"
-              className={tab === t.id ? 'on' : ''}
-              onClick={() => {
-                window.location.hash = t.id
-                setTab(t.id)
-              }}
+              className={tab === t.id || (t.id === 'more' && !primary.includes(tab)) ? 'on' : ''}
+              onClick={() => go(t.id)}
             >
               {t.label}
             </button>
@@ -1565,7 +1445,7 @@ export default function App() {
         )}
         {tab === 'portrait' && <PortraitScreen profile={active} onChange={(patch) => patchProfile(active.id, patch)} />}
         {tab === 'birth' && <BirthScreen birth={active.birth} setBirth={(v) => patchProfile(active.id, { birth: v })} name={active.name} />}
-        {tab === 'name' && <NameScreen name={active.name} setName={(v) => patchProfile(active.id, { name: v })} />}
+        {tab === 'name' && <NameScreen name={active.name} setName={(v) => patchProfile(active.id, { name: v })} birth={active.birth} />}
         {tab === 'compat' && (
           <CompatScreen
             a={active}
@@ -1579,6 +1459,18 @@ export default function App() {
           <ForecastScreen birth={active.birth} name={active.name} target={target} setTarget={setTarget} />
         )}
         {tab === 'dates' && <DatesScreen birth={active.birth} />}
+        {tab === 'more' && <MoreScreen onOpen={go} />}
+        {tab === 'cycles' && <CyclesScreen birth={active.birth} target={target} />}
+        {tab === 'destiny' && <DestinyScreen birth={active.birth} />}
+        {tab === 'vedic' && <VedicScreen birth={active.birth} name={active.name} />}
+        {tab === 'events' && <EventsScreen birth={active.birth} />}
+        {tab === 'child' && <ChildScreen birth={active.birth} />}
+        {tab === 'notify' && <NotifyScreen birth={active.birth} />}
+        {!primary.includes(tab) && tab !== 'more' && (
+          <button type="button" className="back-link" onClick={() => go('more')}>
+            ‹ Все разделы
+          </button>
+        )}
         <div className="content-end" />
       </main>
       )}
