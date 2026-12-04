@@ -227,3 +227,26 @@ export function forecast(birth: BirthDate, target: BirthDate): Forecast {
   const personalDay = reduceNumber(personalMonth + reduceNumber(target.day))
   return { personalYear, personalMonth, personalDay }
 }
+
+export function addDays(d: BirthDate, n: number): BirthDate {
+  const dt = new Date(d.year, d.month - 1, d.day + n)
+  return { day: dt.getDate(), month: dt.getMonth() + 1, year: dt.getFullYear() }
+}
+
+export function weekday(d: BirthDate): number {
+  return new Date(d.year, d.month - 1, d.day).getDay()
+}
+
+export function startOfWeek(d: BirthDate): BirthDate {
+  const wd = weekday(d)
+  const offset = wd === 0 ? -6 : 1 - wd
+  return addDays(d, offset)
+}
+
+export function clampDay(year: number, month: number, day: number): BirthDate {
+  const last = new Date(year, month, 0).getDate()
+  return { year, month, day: Math.min(day, last) }
+}
+
+export const WEEKDAYS_RU = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
+export const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
